@@ -43,6 +43,19 @@ erDiagram
     bigint amount_minor "append-only" }
 ```
 
+## Website chat and inbox
+
+```mermaid
+erDiagram
+  ai_agents ||--o| widget_settings : "shown by"
+  ai_agents ||--o{ visitors : meets
+  visitors ||--o{ conversations : has
+  conversations ||--o{ messages : holds
+  messages ||--o| message_files : carries
+  conversations ||--o{ human_handoffs : "asks for a person"
+  conversations ||--o{ conversation_notes : "team only"
+```
+
 ## Planned
 
 ```mermaid
@@ -57,9 +70,6 @@ erDiagram
   knowledge_documents ||--o{ document_chunks : "split into"
   document_chunks ||--|| embeddings : has
   ai_agents }o--o{ knowledge_bases : uses
-  ai_agents ||--o{ conversations : holds
-  conversations ||--o{ messages : has
-  conversations ||--o{ human_handoffs : escalates
   messages ||--o{ usage_records : costs
   customer ||--o{ channel_connections : connects
   channel_connections ||--o| whatsapp_accounts : is

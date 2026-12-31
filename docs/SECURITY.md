@@ -17,6 +17,10 @@
 | Copies of backups kept off the server, and encrypted | Open. You set this up |
 | Two-step sign-in | Open. Recommended for Super Admins before real customers join |
 | AI key encryption, prompt-injection protection, tenant-safe retrieval | Phase 2 |
+| Website visitors hold a random token, stored as a hash, and the database limits them to their own chats | ✅ |
+| Only listed websites can show a chat, enforced by the browser through `frame-ancestors` | ✅ |
+| Visitor messages, files and new chats limited per visitor and per address | ✅ |
+| Files checked by content and served so that they can't run scripts. Not scanned for viruses | Partly |
 | Webhook signatures | Phase 3 and 5 |
 | Data export, deletion and retention for GDPR and India's DPDP Act | Open. Needed before real customer data. Have the privacy terms checked by a lawyer |
 | Independent security test | Open. Before launch |

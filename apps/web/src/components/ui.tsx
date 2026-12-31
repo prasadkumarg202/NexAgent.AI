@@ -31,6 +31,7 @@ export function Figures({ items }: { items: { label: string; value: string | num
 const TONES: Record<string, [string, string]> = {
   active: ["Active", "bg-good-bg text-good"], trialing: ["Trial", "bg-tint text-ink"], past_due: ["Payment due", "bg-warn-bg text-warn"], suspended: ["Suspended", "bg-bad-bg text-bad"],
   cancelled: ["Cancelled", "bg-line text-soft"], expired: ["Expired", "bg-bad-bg text-bad"], retired: ["Retired", "bg-line text-soft"], invited: ["Invited", "bg-tint text-ink"], link_expired: ["Invite expired", "bg-line text-soft"], none: ["No plan", "bg-line text-soft"],
+  live: ["Live", "bg-good-bg text-good"], chat_off: ["Not live", "bg-line text-soft"],
 };
 export const Status = ({ value }: { value: string }) => <span className={cn("inline-block rounded px-2 py-0.5 text-sm font-medium whitespace-nowrap", TONES[value]?.[1])}>{TONES[value]?.[0] ?? value}</span>;
 

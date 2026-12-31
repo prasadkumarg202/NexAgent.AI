@@ -30,6 +30,17 @@ New permissions: `agents.read`, `agents.write`, `providers.write`. Use `agents.r
 
 Call `streamAgent` or `runAgent` from `packages/server/src/services/agent-runner.ts`. Its types are the contract. Neither needs a user, and neither may be called inside a transaction. The runner checks the allowance, records usage and tries fallback models. The channel checks its own rate limits and doesn't call while a person has taken over.
 
+## Conversations
+
+Every channel stores its chats in `visitors`, `conversations` and `messages` (migration 0010).
+
+- A channel without a visitor token opens `asTenant(orgId, fn)`, inserts a visitor, then a conversation, then messages. The website uses `asVisitor`, which also limits the transaction to one visitor.
+- Roles are `visitor`, `agent`, `staff` and `system`. The runtime role can't write `staff`. A `system` message holds an event name, not words to show.
+- Lock the conversation row with `for update` before inserting a message. Readers page by `messages.seq`, and the lock keeps that order true.
+- A visitor has one unresolved conversation at a time. Status is `ai`, `waiting` (a person was asked for), `human` or `resolved`. Call the agent only in `ai` and `waiting`, and check again before storing its reply.
+- Call `publish(orgChannel(orgId))` from `events.ts` after a commit, so the inbox updates.
+- Permissions: `agents.read` to view, `conversations.reply`, `conversations.delete`, `channels.write`.
+
 ## Usage
 
 Billing provides these, granted to `agentops_app` and `agentops_runtime`. For the runtime role, `customer_id` must equal `app.tenant_id()`.
