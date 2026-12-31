@@ -6,3 +6,5 @@ export { encryptSecret, decryptSecret } from "./crypto";
 export * as agents from "./services/agents"; export * as knowledge from "./services/knowledge"; export * as providers from "./services/providers";
 export { runAgent, streamAgent, isOpen } from "./services/agent-runner";
 export type * from "./services/agent-runner";
+
+export * as chat from "./services/conversations"; export * as widget from "./services/widget"; export { closeEvents } from "./events";
