@@ -11,8 +11,8 @@ as_pg "$PGBIN/initdb" -D "$D/pg" -U owner -A trust >/dev/null
 as_pg "$PGBIN/pg_ctl" -D "$D/pg" -w -l "$D/pg.log" -o "-p $PGPORT -k $D -c fsync=off" start >/dev/null
 redis-server --port "$RPORT" --save "" --daemonize yes >/dev/null
 H=127.0.0.1:$PGPORT/postgres
-export DATABASE_URL_OWNER=postgres://owner@$H DATABASE_URL_APP=postgres://agentops_app:t@$H DATABASE_URL_AUTH=postgres://agentops_auth:t@$H DATABASE_URL_WORKER=postgres://agentops_worker:t@$H
-export DB_APP_PASSWORD=t DB_AUTH_PASSWORD=t DB_WORKER_PASSWORD=t REDIS_URL=redis://127.0.0.1:$RPORT
+export DATABASE_URL_OWNER=postgres://owner@$H DATABASE_URL_APP=postgres://agentops_app:t@$H DATABASE_URL_AUTH=postgres://agentops_auth:t@$H DATABASE_URL_WORKER=postgres://agentops_worker:t@$H DATABASE_URL_RUNTIME=postgres://agentops_runtime:t@$H
+export DB_APP_PASSWORD=t DB_AUTH_PASSWORD=t DB_WORKER_PASSWORD=t DB_RUNTIME_PASSWORD=t SECRETS_KEY=$(head -c 32 /dev/zero | base64) REDIS_URL=redis://127.0.0.1:$RPORT
 pnpm -s migrate
 ADMIN_EMAIL=root@example.com ADMIN_NAME="Root Admin" ADMIN_PASSWORD=correct-horse-battery pnpm -s create-admin
 "$@"

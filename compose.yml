@@ -29,6 +29,7 @@ services:
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?run scripts/new-env.sh}
       DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?run scripts/new-env.sh}
       DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?run scripts/new-env.sh}
+      DB_RUNTIME_PASSWORD: ${DB_RUNTIME_PASSWORD:?set DB_RUNTIME_PASSWORD in .env}
       PLATFORM_NAME: ${PLATFORM_NAME:-NexAgent AI}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_NAME: ${ADMIN_NAME:-}
@@ -44,6 +45,8 @@ services:
       PLATFORM_NAME: ${PLATFORM_NAME:-NexAgent AI}
       DATABASE_URL_APP: postgres://agentops_app:${DB_APP_PASSWORD}@postgres:5432/nexagent
       DATABASE_URL_AUTH: postgres://agentops_auth:${DB_AUTH_PASSWORD}@postgres:5432/nexagent
+      DATABASE_URL_RUNTIME: postgres://agentops_runtime:${DB_RUNTIME_PASSWORD}@postgres:5432/nexagent
+      SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in .env}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-forwarded-for}
       SMTP_URL: ${SMTP_URL:-}

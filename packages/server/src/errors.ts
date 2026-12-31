@@ -10,6 +10,7 @@ export function fromDb(e: any): ApiError | undefined {
   if (e?.code === "P0001") {
     if (e.message === "customer_limit") return conflict("customer_limit", "Your plan's customer limit is reached. Upgrade the plan to add more customers.");
     if (e.message === "seat_limit") return conflict("seat_limit", "This account's plan has no free seats. Upgrade the plan or remove a team member.");
+    if (e.message === "agent_limit") return conflict("agent_limit", "This account's plan has no free agents. Upgrade the plan or delete an agent.");
     if (e.message === "no_subscription") return conflict("no_subscription", "This agency has no live subscription, so it can't add customers.");
     if (e.message === "last_admin") return conflict("last_admin", "An account needs at least one admin. Make someone else an admin first.");
   }

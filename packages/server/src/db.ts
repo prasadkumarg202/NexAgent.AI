@@ -13,11 +13,11 @@ export interface Tx {
 }
 
 const g = globalThis as unknown as { __pools?: Record<string, pg.Pool> };
-function pool(name: "app" | "auth"): pg.Pool {
+function pool(name: "app" | "auth" | "runtime"): pg.Pool {
   g.__pools ??= {};
   return (g.__pools[name] ??= new pg.Pool({
-    connectionString: name === "app" ? config().DATABASE_URL_APP : config().DATABASE_URL_AUTH,
-    max: name === "app" ? 15 : 5,
+    connectionString: { app: config().DATABASE_URL_APP, auth: config().DATABASE_URL_AUTH, runtime: config().DATABASE_URL_RUNTIME }[name],
+    max: name === "auth" ? 5 : 15,
     statement_timeout: 15_000,
   }).on("error", (e) => console.error(JSON.stringify({ level: "error", msg: "idle db client", error: e.message }))));
 }
@@ -50,6 +50,13 @@ export const asUser = <T>(userId: string, fn: (tx: Tx) => Promise<T>) => run(poo
 export const asPublic = <T>(fn: (tx: Tx) => Promise<T>) => run(pool("app"), null, fn);
 /** Sign-in, sessions, invitations and resets. Has no access to customer or billing tables. */
 export const asAuth = <T>(fn: (tx: Tx) => Promise<T>) => run(pool("auth"), null, fn);
+
+/**
+ * One customer's data, for people with no account: widget visitors, callers, WhatsApp users, and jobs for one customer.
+ * The caller must have worked out orgId on the server, never taken it from the visitor. Returns no rows while the account is suspended.
+ */
+export const asTenant = <T>(orgId: string, fn: (tx: Tx) => Promise<T>) =>
+  run(pool("runtime"), null, async (tx) => { await tx.q("select set_config('app.tenant_id', $1, true)", [orgId]); return fn(tx); });
 
 export async function closeDb() {
   await Promise.all(Object.values(g.__pools ?? {}).map((p) => p.end()));

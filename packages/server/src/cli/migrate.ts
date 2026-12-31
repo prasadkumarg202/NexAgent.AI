@@ -1,4 +1,4 @@
-// Applies db/migrations in order as the database owner, then sets the login passwords of the three app roles.
+// Applies db/migrations in order as the database owner, then sets the login passwords of the app roles.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
   catch (e) { await db.query("rollback"); throw new Error(`${f}: ${(e as Error).message}`); }
   console.log("applied", f);
 }
-for (const [role, key] of [["agentops_app", "DB_APP_PASSWORD"], ["agentops_auth", "DB_AUTH_PASSWORD"], ["agentops_worker", "DB_WORKER_PASSWORD"]] as const) {
+for (const [role, key] of [["agentops_app", "DB_APP_PASSWORD"], ["agentops_auth", "DB_AUTH_PASSWORD"], ["agentops_worker", "DB_WORKER_PASSWORD"], ["agentops_runtime", "DB_RUNTIME_PASSWORD"]] as const) {
   const pw = process.env[key];
   if (!pw) throw new Error(`${key} is not set`);
   await db.query(`alter role ${role} login password ${db.escapeLiteral(pw)}`);
