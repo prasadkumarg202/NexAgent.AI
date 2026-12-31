@@ -1,0 +1,13 @@
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+:80 {
+	# Keep the visitor's address as the outer web server wrote it. The app reads the last one.
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+	}
+}

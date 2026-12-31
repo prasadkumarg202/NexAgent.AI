@@ -17,6 +17,16 @@ docker network ls | grep traefik
 
 - **Traefik is listed:** keep the Traefik line in `.env`. If the network isn't named `traefik-proxy`, change it in `infra/compose.traefik.yml`.
 - **Nothing is listed:** use the Caddy line in `.env`.
+- **Another project's Caddy or Nginx is listed:** use the shared line in `.env`, and set `SHARED_NETWORK` to that container's Docker network. Then add this app to that web server. For Caddy, back up its Caddyfile, add the lines below, run `caddy validate`, then `caddy reload`:
+
+```
+app.example.com {
+	encode zstd gzip
+	reverse_proxy nexagent-gateway:80
+}
+```
+
+  Agencies' own domains don't work in this setup unless that web server also passes them on and asks this app before getting certificates.
 
 ## 2. Install
 

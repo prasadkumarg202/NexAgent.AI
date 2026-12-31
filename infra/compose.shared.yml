@@ -1,0 +1,14 @@
+# For a server where another project's web server already holds ports 80 and 443.
+# That web server passes this app's address to nexagent-gateway:80. Only the gateway joins the other
+# project's network, so its containers can't be mixed up with ours (both may have a "postgres" or "redis").
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+    security_opt: ["no-new-privileges:true"]
+    volumes: [./infra/Caddyfile.shared:/etc/caddy/Caddyfile:ro]
+    networks: { default: {}, shared: { aliases: [nexagent-gateway] } }
+    depends_on: [web]
+networks:
+  shared: { external: true, name: "${SHARED_NETWORK:?set SHARED_NETWORK in .env}" }
