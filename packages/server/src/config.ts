@@ -13,6 +13,9 @@ const schema = z.object({
   /** Set only when a proxy you control always overwrites this header. */
   CLIENT_IP_HEADER: z.string().default("x-forwarded-for"),
   SMTP_URL: z.string().optional(),
+  /** The Python service that reads documents and makes embeddings. Without it, search uses words only. */
+  AI_SERVICE_URL: z.url().optional(),
+  AI_SERVICE_TOKEN: z.string().optional(),
 });
 export type Config = z.infer<typeof schema>;
 

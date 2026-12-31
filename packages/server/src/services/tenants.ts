@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Tx } from "../db";
+import { asUser, type Tx } from "../db";
 import { config } from "../config";
 import { newToken, tokenHash } from "../crypto";
 import { ApiError, conflict, forbidden, notFound } from "../errors";
@@ -10,9 +10,16 @@ import { queueEmail } from "./email";
 import { assignPlan } from "./billing";
 
 export interface Ctx { tx: Tx; user: User; ip: string; /** Runs once the transaction has committed. */ after(fn: () => void): void }
+/** One transaction as this user. Work given to after() runs only once it has committed. */
+export async function inTx<T>(user: User, ip: string, fn: (c: Ctx) => Promise<T>) {
+  const later: (() => void)[] = [];
+  const out = await asUser(user.id, (tx) => fn({ tx, user, ip, after: (f) => later.push(f) }));
+  for (const f of later) f();
+  return out;
+}
 export interface Org { id: string; type: OrgType; parent_id: string | null; name: string; slug: string; status: "active" | "suspended"; created_at: Date }
 
-export const audit = (c: Ctx, orgId: string, action: string, target: [string, string], details: object = {}) =>
+export const audit = (c: Pick<Ctx, "tx" | "user" | "ip">, orgId: string, action: string, target: [string, string], details: object = {}) =>
   c.tx.q("insert into audit_logs (org_id, actor_user_id, action, target_type, target_id, details, ip) values ($1,$2,$3,$4,$5,$6,$7)",
     [orgId, c.user.id, action, target[0], target[1], details, c.ip]);
 

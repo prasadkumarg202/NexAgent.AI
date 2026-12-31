@@ -13,7 +13,17 @@ cpSync("apps/web/.next/static", `${out}/.next/static`, { recursive: true }); cpS
 if (shots) mkdirSync(shots, { recursive: true });
 const server = spawn(process.execPath, [`${out}/server.js`], { env: { ...process.env, NODE_ENV: "production", PORT, HOSTNAME: "127.0.0.1", APP_URL: BASE, SMTP_URL: "" }, stdio: ["ignore", "ignore", "inherit"] });
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_OWNER }), row = async (q, p) => (await db.query(q, p)).rows[0];
-let browser, site, agent;
+let browser, site, agent, worker;
+// A stand-in for the AI provider. It answers only with what the first source in its instructions says, so a right answer proves the document was found.
+const model = createServer(async (q, r) => {
+  if (q.method === "GET") return r.setHeader("content-type", "application/json").end('{"data":[{"id":"fake"}]}');
+  let raw = ""; for await (const c of q) raw += c;
+  const m = JSON.parse(raw).messages, asked = m.at(-1).content, source = m[0].content.match(/<source number="1"[^>]*>\n([\s\S]*?)\n<\/source>/)?.[1];
+  const text = /refund/i.test(asked) ? "I'm passing you to the team. [[HANDOFF: Wants a refund]]" : source ? `**From our price list:** ${source} [1]` : "I don't have that information.";
+  r.setHeader("content-type", "text/event-stream");
+  for (const x of [{ choices: [{ delta: { content: text } }] }, { choices: [{ delta: {}, finish_reason: "stop" }] }, { choices: [], usage: { prompt_tokens: 900, completion_tokens: 40 } }]) r.write(`data: ${JSON.stringify(x)}\n\n`);
+  r.end("data: [DONE]\n\n");
+}).listen(0, "127.0.0.1");
 try {
   for (let i = 0; ; i++) { try { if ((await fetch(BASE + "/api/v1/health")).ok) break; } catch {} assert(i < 60, "server did not start"); await new Promise((r) => setTimeout(r, 250)); }
   const as = (cookie) => async (method, path, body) => { const r = await fetch(BASE + "/api/v1" + path, { method, headers: { origin: BASE, cookie }, body: body && JSON.stringify(body) }); assert(r.ok, `${method} ${path} ${r.status} ${await r.clone().text()}`); return { body: await r.json(), cookie: r.headers.get("set-cookie")?.split(";")[0] }; };
@@ -26,8 +36,17 @@ try {
   const p2 = (await own("POST", `/orgs/${ag.id}/plans`, { name: "Front desk", description: "", monthlyMinor: 1500000, annualMinor: null, setupFeeMinor: 0, trialDays: 14, limits: {} })).body;
   const cu = (await own("POST", `/agencies/${ag.id}/customers`, { name: "Harbour Dental", slug: "harbour-chat", contactEmail: "desk@harbour.test", adminEmail: "boss@harbour.test", planId: p2.id, interval: "month" })).body;
   const cookie = await accept(cu.inviteUrl, "Priya Nair");
-  agent = (await row("insert into ai_agents (org_id, name, type, draft) values ($1,'Front desk','website_chatbot','{}') returning id", [cu.id])).id;
-  await db.query("update ai_agents set status = 'published', published_version_id = $2 where id = $1", [agent, (await row("insert into agent_versions (agent_id, org_id, number, config) values ($1,$2,1,'{}') returning id", [agent, cu.id])).id]);
+  // The AI model, the document and the agent, set up through the same API the screens use.
+  const me = as(cookie), platform = (await root("GET", "/platform/dashboard")).body.platformId;
+  const ai = (await root("POST", `/orgs/${platform}/providers`, { kind: "custom", name: "Stand-in", baseUrl: `http://127.0.0.1:${model.address().port}/v1`, shared: true })).body;
+  if (!(await me("GET", `/orgs/${cu.id}/models`)).body.some((m) => m.model === "fake")) await root("POST", `/providers/${ai.id}/models`, { model: "fake" });
+  const kb = (await me("POST", `/orgs/${cu.id}/knowledge`, { name: "Clinic facts" })).body;
+  await me("POST", `/knowledge/${kb.id}/text`, { title: "Price list", text: "Teeth whitening costs 4,200 rupees at Harbour Dental and takes one hour." });
+  worker = spawn(process.execPath, ["apps/worker/dist/main.mjs"], { env: { ...process.env, SMTP_URL: "" }, stdio: ["ignore", "ignore", "inherit"] });
+  for (let i = 0; (await row("select status from knowledge_documents where kb_id = $1", [kb.id])).status !== "ready"; i++) { assert(i < 60, "document was not read"); await new Promise((r) => setTimeout(r, 500)); }
+  agent = (await me("POST", `/orgs/${cu.id}/agents`, { name: "Front desk", type: "support" })).body.id;
+  const draft = (await me("GET", `/agents/${agent}`)).body.draft;
+  await me("PATCH", `/agents/${agent}`, { config: { ...draft, knowledge: { ...draft.knowledge, baseIds: [kb.id] } } }); await me("POST", `/agents/${agent}/publish`);
 
   browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   const problems = [];
@@ -58,13 +77,16 @@ try {
   const chat = visitor.frameLocator("iframe");
   await chat.getByText("Hi! How can I help you today?").waitFor(); await chat.getByRole("button", { name: "Start chat" }).click(); await chat.getByText("Fill this in to start.").waitFor(); await shot(visitor, "widget-form");
   await chat.getByLabel("Name").fill("Arjun Rao"); await chat.getByRole("button", { name: "Start chat" }).click();
-  await chat.getByLabel("Write a message").fill("Do you have a slot this Saturday?"); await chat.getByLabel("Write a message").press("Enter");
-  await chat.getByText("A person has been asked to join.").waitFor(); await shot(visitor, "widget-waiting");
+  await chat.getByLabel("Write a message").fill("How much is teeth whitening?"); await chat.getByLabel("Write a message").press("Enter");
+  await chat.getByText("Teeth whitening costs 4,200 rupees").waitFor(); assert(!(await chat.locator("main").innerText()).includes("[1]")); await shot(visitor, "widget-answer");
+  assert.deepEqual(await row("select count(*)::int n, sum(input_tokens)::int i from usage_records where customer_id = $1", [cu.id]), { n: 1, i: 900 });
+  await chat.getByLabel("Write a message").fill("I want a refund"); await chat.getByRole("button", { name: "Send", exact: true }).click();
+  await chat.getByText("A person has been asked to join.").waitFor(); assert(!(await chat.locator("main").innerText()).includes("HANDOFF")); await shot(visitor, "widget-waiting");
   assert.equal((await row("select page_url from visitors where name = 'Arjun Rao'")).page_url, `http://localhost:${site.address().port}/`, "page address carries its query");
 
   // A person takes over, and both sides see each other's messages without reloading.
   await staff.getByRole("link", { name: "Inbox" }).click(); await staff.getByText("1 visitor is waiting for a person").waitFor();
-  await staff.getByRole("button", { name: /Arjun Rao/ }).click(); await staff.getByRole("button", { name: "Take over" }).click();
+  await staff.getByRole("button", { name: /Arjun Rao/ }).click(); await staff.getByText("The AI asked for a person: Wants a refund").waitFor(); await staff.getByRole("button", { name: "Take over" }).click();
   await chat.getByText("Priya joined the chat").waitFor();
   await staff.getByLabel("Your reply").fill("Yes, 11:30 is free. Shall I book it?"); await staff.getByLabel("Your reply").press("Enter");
   await chat.getByText("Yes, 11:30 is free.").waitFor();
@@ -77,6 +99,8 @@ try {
   await staff.getByRole("button", { name: "Details" }).click(); await staff.getByLabel("New note").fill("Prefers mornings"); await staff.getByRole("button", { name: "Add note" }).click(); await staff.getByText("Prefers mornings").waitFor();
   await flat(staff, "inbox"); await shot(visitor, "widget-chat");
   await visitor.reload(); await visitor.getByRole("button", { name: "Harbour Dental" }).click(); await chat.getByText("I'll hold it for you.").waitFor();
+  await staff.getByRole("button", { name: "Give back to AI" }).click(); await chat.getByText("The assistant is answering again").waitFor();
+  await chat.getByLabel("Write a message").fill("Remind me what whitening costs"); await chat.getByLabel("Write a message").press("Enter"); await chat.getByText("Teeth whitening costs 4,200 rupees").nth(1).waitFor();
   await staff.getByRole("button", { name: "Close chat" }).click(); await chat.getByText("This chat was closed.").waitFor();
 
   // Phones, and a Hindi browser.
@@ -89,4 +113,4 @@ try {
   for (const p of [visitor, phone]) assert(!(await p.frameLocator("iframe").locator("html").innerHTML().catch(() => "")).includes("NexAgent"), "platform name leaks into the chat");
   assert.deepEqual(problems, []);
   console.log("chat e2e passed");
-} finally { await browser?.close(); site?.close(); await db.end(); server.kill(); }
+} finally { await browser?.close(); site?.close(); model.close(); worker?.kill(); await db.end(); server.kill(); }

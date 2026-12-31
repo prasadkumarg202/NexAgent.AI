@@ -13,7 +13,7 @@ A line is ticked only when it is built and has a passing test. "Tested by" names
 | 5 | Customer gets access | ✅ | API, Browser |
 | 6 to 9 | Customer creates an agent, picks a model, adds documents and tests it | Phase 2 | |
 | 10, 11, 13, 14 | Agent goes on a website, a visitor writes, the chat shows in the inbox, a person takes over | ✅ | API, Browser |
-| 12 | The AI answers from the customer's documents | Waits for the agent runner in Phase 2. Until then every chat goes to a person | |
+| 12 | The AI answers from the customer's documents | ✅ | API, Browser, with a stand-in AI model |
 | 15 to 18 | Usage is recorded, charged and reported | Usage in Phase 2, charges and reports in Phase 5 | |
 
 The website widget, usage charges and the usage report are part of the MVP, so they come before WhatsApp, voice and email.
@@ -48,7 +48,7 @@ Not in Phase 1: two-step sign-in, custom roles, support tickets, announcements, 
 | Inbox with live updates, search, priority, assignment and team notes | ✅ | API, Browser. Search has no automated test |
 | Take over, give back to the AI, close | ✅ | API, Browser |
 | Queue for a person when the visitor asks, the agent asks or the AI fails, with an email alert | ✅ | API. Email not yet sent through a real server |
-| AI replies in the chat | Waits for the agent runner | API, with a stand-in agent |
+| AI replies in the chat, from the customer's documents, with usage recorded once | ✅ | API, Browser, with a stand-in AI model |
 
 Not built: approval requests for refunds and other high-risk actions. They need agent tools, which come later.
 
