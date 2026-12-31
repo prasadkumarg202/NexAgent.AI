@@ -95,16 +95,6 @@ An agent's settings, with the ids of its models and knowledge bases, are one JSO
 
 ```mermaid
 erDiagram
-  customer ||--o{ ai_agents : owns
-  ai_agents ||--o{ agent_versions : "published as"
-  agent_versions ||--o{ agent_prompts : has
-  ai_providers ||--o{ ai_models : offers
-  ai_models ||--o{ agent_versions : "primary or fallback"
-  customer ||--o{ knowledge_bases : owns
-  knowledge_bases ||--o{ knowledge_documents : holds
-  knowledge_documents ||--o{ document_chunks : "split into"
-  document_chunks ||--|| embeddings : has
-  ai_agents }o--o{ knowledge_bases : uses
   messages ||--o{ usage_records : costs
   customer ||--o{ channel_connections : connects
   channel_connections ||--o| whatsapp_accounts : is
