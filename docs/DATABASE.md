@@ -78,13 +78,23 @@ erDiagram
 
 An agent's settings, with the ids of its models and knowledge bases, are one JSON value in the draft and in each version, so an old version can always be read back whole. Each chunk holds its own 384-number embedding. Search is exact inside one customer: it is fast at this size and never misses a match, which a shared approximate index can.
 
+## Website chat and inbox
+
+```mermaid
+erDiagram
+  ai_agents ||--o| widget_settings : "shown by"
+  ai_agents ||--o{ visitors : meets
+  visitors ||--o{ conversations : has
+  conversations ||--o{ messages : holds
+  messages ||--o| message_files : carries
+  conversations ||--o{ human_handoffs : "asks for a person"
+  conversations ||--o{ conversation_notes : "team only"
+```
+
 ## Planned
 
 ```mermaid
 erDiagram
-  ai_agents ||--o{ conversations : holds
-  conversations ||--o{ messages : has
-  conversations ||--o{ human_handoffs : escalates
   customer ||--o{ channel_connections : connects
   channel_connections ||--o| whatsapp_accounts : is
   channel_connections ||--o| voice_numbers : is

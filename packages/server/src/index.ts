@@ -7,3 +7,5 @@ export * as agents from "./services/agents"; export * as knowledge from "./servi
 export { runAgent, streamAgent, isOpen } from "./services/agent-runner";
 export type * from "./services/agent-runner";
 export * as invoices from "./services/invoices"; export * as domains from "./services/domains";
+
+export * as chat from "./services/conversations"; export * as widget from "./services/widget"; export { closeEvents } from "./events";

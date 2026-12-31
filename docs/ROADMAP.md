@@ -15,7 +15,8 @@ A line is ticked only when it is built and has a passing test. "Tested by" names
 | 7 | Customer picks an AI provider and model | ✅ | API, Browser, with stand-in models |
 | 8 | Customer adds documents | ✅ | API, Browser |
 | 9 | Customer tests the agent | ✅ | API, Browser, with stand-in models |
-| 10 to 14 | Agent goes on a website, a visitor chats, a person can take over | Phase 3 | |
+| 10, 11, 13, 14 | Agent goes on a website, a visitor writes, the chat shows in the inbox, a person takes over | ✅ | API, Browser |
+| 12 | The AI answers from the customer's documents | ✅ | API, Browser, with a stand-in AI model |
 | 15 to 18 | Usage is recorded, charged and reported | ✅ Agent replies record it and obey the limits. Voice must call it | API, Browser |
 
 The website widget, usage charges and the usage report are part of the MVP, so they come before WhatsApp, voice and email.
@@ -43,7 +44,7 @@ Not in Phase 1: two-step sign-in, custom roles, support tickets, announcements, 
 
 | Feature | Status | Tested by |
 | --- | --- | --- |
-| Groq, OpenRouter, Gemini, DeepSeek, OpenAI, Claude, Ollama and any OpenAI-style service. Keys are checked, encrypted and never shown again | ✅ | API, with stand-ins for the providers. Not yet called with a real key |
+| Groq, OpenRouter, Gemini, DeepSeek, OpenAI, Claude, Ollama and any OpenAI-style service. Keys are checked, encrypted and never shown again | ✅ | API, with stand-ins. Ollama also tried by hand with a real model (qwen3:1.7b, 4 processor cores, 1 to 3 seconds a reply). The paid and free cloud services are not yet called with a real key |
 | Platform and agency providers shared with the accounts below them | ✅ | API, Browser |
 | Fallback between models, waiting limits, a pause after a rate limit. A failed reply costs nothing | ✅ | API |
 | Agents: 14 starting types, instructions, language, creativity, memory length, hours, handoff, hourly limit | ✅ | API, Browser |
@@ -54,6 +55,21 @@ Not in Phase 1: two-step sign-in, custom roles, support tickets, announcements, 
 | Deleted documents are no longer used | ✅ | API, Browser |
 
 Not in Phase 2: tools and tool permissions (they arrive with the workflow builder in Phase 4), memory across separate chats, reading scanned PDFs, and storing originals outside the database. A customer can hold 500 documents and 300 MB.
+
+## Phase 3a: website chat
+
+| Feature | Status | Tested by |
+| --- | --- | --- |
+| Install script, limited to the websites the customer lists | ✅ | API, Browser |
+| Colours, title, welcome message, pre-chat form, English, Hindi, Telugu and Tamil labels | ✅ | API, Browser. Telugu and Tamil wording not yet read by a native speaker |
+| Chat history for returning visitors, file upload, phone layout | ✅ | API, Browser |
+| Chat picture upload | Built | No automated test yet |
+| Inbox with live updates, search, priority, assignment and team notes | ✅ | API, Browser. Search has no automated test |
+| Take over, give back to the AI, close | ✅ | API, Browser |
+| Queue for a person when the visitor asks, the agent asks or the AI fails, with an email alert | ✅ | API. Email not yet sent through a real server |
+| AI replies in the chat, from the customer's documents, with usage recorded once | ✅ | API, Browser, with a stand-in AI model |
+
+Not built: approval requests for refunds and other high-risk actions. They need agent tools, which come later.
 
 ## Branding, domains and billing
 
@@ -76,7 +92,6 @@ Not built: Cashfree, Stripe, automatic card or UPI mandates, credit notes, coupo
 
 | Phase | Contents | Done when |
 | --- | --- | --- |
-| 3a. Website | Chat widget, install script, live inbox, human takeover | MVP steps 10 to 14 pass in a browser |
 | 3b. Channels | WhatsApp, then browser voice, phone voice and email, each its own release | Signed webhooks tested, and repeats ignored |
 | 4. Automation | CRM, appointments, our own workflow builder, webhooks | A lead from a chat moves through the pipeline |
 | 5b. More billing | Cashfree, Stripe, mandates, coupons, credit notes | A verified payment renews a plan once, even if the webhook repeats |

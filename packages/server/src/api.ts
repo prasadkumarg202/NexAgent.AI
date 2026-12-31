@@ -11,6 +11,7 @@ import * as T from "./services/tenants";
 import * as B from "./services/billing";
 import * as I from "./services/invoices";
 import * as D from "./services/domains";
+import { chatRoutes } from "./routes/chat";
 import * as A from "./services/agents";
 import * as K from "./services/knowledge";
 import * as P from "./services/providers";
@@ -20,7 +21,7 @@ export const cookieName = () => (isSecure() ? "__Host-aos" : "aos");
 const cookie = (value: string, maxAge: number) => `${cookieName()}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isSecure() ? "; Secure" : ""}`;
 const signedIn = (token: string) => new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "set-cookie": cookie(token, auth.SESSION_DAYS * 86400) } });
 
-interface Req { params: Record<string, string>; query: URLSearchParams; meta: auth.Meta; token?: string; req: Request }
+export interface Req { params: Record<string, string>; query: URLSearchParams; meta: auth.Meta; token?: string; req: Request }
 interface Route { method: string; path: string; summary: string; public: boolean; /** Called by another server, which proves itself by signature or token. */ external?: boolean; body?: z.ZodType; run(r: Req, body: any, user: auth.User): Promise<unknown> }
 const routes: Route[] = [];
 type Out<B> = B extends z.ZodType ? z.infer<B> : undefined;
@@ -30,8 +31,9 @@ function open<B extends z.ZodType | undefined>(method: string, path: string, sum
 }
 /** Signed-in route. The handler runs in one transaction, limited by RLS to what the user may reach. */
 function user<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (c: T.Ctx, r: Req, body: Out<B>) => Promise<unknown>) {
-  routes.push({ method, path, summary, public: false, body, run: (r, b, u) => asUser(u.id, (tx) => run({ tx, user: u, ip: r.meta.ip }, r, b)) });
+  routes.push({ method, path, summary, public: false, body, run: (r, b, u) => T.inTx(u, r.meta.ip, (c) => run(c, r, b)) });
 }
+export type Open = typeof open; export type SignedIn = typeof user;
 /** Signed-in route that manages its own transactions, for work that waits on other services. */
 function custom<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (r: Req, body: Out<B>, u: auth.User) => Promise<unknown>) {
   routes.push({ method, path, summary, public: false, body, run });
@@ -183,7 +185,7 @@ custom("PUT", "/knowledge/:id/files", "Upload a document as the raw request body
   await limit("upload", u.id, 300, 3600);
   await asUser(u.id, (tx) => K.get(tx, r.params.id!)); // refuse before reading a large body
   const bytes = await readBody(r.req, K.MAX_FILE, "Use a file under 10 MB.");
-  return asUser(u.id, (tx) => K.addFile({ tx, user: u, ip: r.meta.ip }, r.params.id!, r.query.get("name") ?? "", bytes));
+  return T.inTx(u, r.meta.ip, (c) => K.addFile(c, r.params.id!, r.query.get("name") ?? "", bytes));
 });
 custom("POST", "/knowledge/:id/search", "See what an agent would find for a question", S.SearchKnowledge, (r, b, u) => K.test(u, r.params.id!, b.q));
 user("POST", "/documents/:id/reprocess", "Read a document or website again", undefined, (c, r) => K.reprocess(c, r.params.id!));
@@ -194,6 +196,7 @@ user("GET", "/orgs/:id/audit", "Audit log, newest first", undefined, (c, r) => {
   if (before && !z.iso.datetime().safeParse(before).success) throw new ApiError(422, "invalid", "before must be a timestamp.");
   return T.auditLog(c.tx, r.params.id!, before);
 });
+chatRoutes(open, user, readBody);
 open("GET", "/health", "Database and Redis check", undefined, async () => {
   try { await Promise.all([asPublic((tx) => tx.q("select 1")), asAuth((tx) => tx.q("select 1")), redis().ping()]); return { ok: true }; }
   catch { throw new ApiError(503, "unhealthy", "A dependency is down."); }

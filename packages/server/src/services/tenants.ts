@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Tx } from "../db";
+import { asUser, type Tx } from "../db";
 import { config, urlOn } from "../config";
 import { newToken, tokenHash } from "../crypto";
 import { ApiError, conflict, forbidden, notFound } from "../errors";
@@ -9,10 +9,17 @@ import type { User } from "./auth";
 import { queueEmail } from "./email";
 import { assignPlan } from "./billing";
 
-export interface Ctx { tx: Tx; user: User; ip: string }
+export interface Ctx { tx: Tx; user: User; ip: string; /** Runs once the transaction has committed. */ after(fn: () => void): void }
+/** One transaction as this user. Work given to after() runs only once it has committed. */
+export async function inTx<T>(user: User, ip: string, fn: (c: Ctx) => Promise<T>) {
+  const later: (() => void)[] = [];
+  const out = await asUser(user.id, (tx) => fn({ tx, user, ip, after: (f) => later.push(f) }));
+  for (const f of later) f();
+  return out;
+}
 export interface Org { id: string; type: OrgType; parent_id: string | null; name: string; slug: string; status: "active" | "suspended"; created_at: Date }
 
-export const audit = (c: Ctx, orgId: string, action: string, target: [string, string], details: object = {}) =>
+export const audit = (c: Pick<Ctx, "tx" | "user" | "ip">, orgId: string, action: string, target: [string, string], details: object = {}) =>
   c.tx.q("insert into audit_logs (org_id, actor_user_id, action, target_type, target_id, details, ip) values ($1,$2,$3,$4,$5,$6,$7)",
     [orgId, c.user.id, action, target[0], target[1], details, c.ip]);
 
@@ -34,6 +41,10 @@ export const workspaces = (tx: Tx, userId: string) =>
     `select o.id, o.type, o.name, o.slug, m.role_key from memberships m join organizations o on o.id = m.org_id
      where m.user_id = $1 and o.id in (select app.org_ids()) order by o.type, o.name`, [userId]);
 
+/** Where a customer's website loads the chat from: the agency's chat address, else its main one, else the shared one. */
+export async function chatUrl(tx: Tx, orgId: string) {
+  return urlOn((await tx.one("select coalesce(app.agency_host($1, 'chat'), app.agency_host($1)) h", [orgId]))?.h);
+}
 /** The address an account's people should see: the agency's own domain once verified, or the shared one. */
 export async function siteUrl(tx: Tx, orgId: string) {
   return urlOn((await tx.one("select app.agency_host($1) h", [orgId]))?.h);
@@ -169,7 +180,7 @@ export async function saveBranding(c: Ctx, orgId: string, i: z.infer<typeof S.Br
   await audit(c, orgId, "branding.updated", ["organization", orgId]);
 }
 /** The type comes from the file's own bytes. SVG is refused because it can carry scripts. */
-function imageType(b: Buffer) {
+export function imageType(b: Buffer) {
   if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
   if (b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
