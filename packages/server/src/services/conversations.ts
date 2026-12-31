@@ -1,12 +1,11 @@
 // Conversations for every channel, and the switch between the AI and a person.
 import type { z } from "zod";
 import { asVisitor, type Tx } from "../db";
-import { config } from "../config";
 import { conflict, notFound } from "../errors";
 import { orgChannel, publish, visitorChannel } from "../events";
 import type * as S from "../shared";
 import { runAgent, type AgentResult, type Channel } from "./agent-runner";
-import { audit, need, type Ctx } from "./tenants";
+import { audit, need, siteUrl, type Ctx } from "./tenants";
 
 // A model on a small server can need over a minute for its first word. The lock is short and renewed, so a restart frees it soon.
 const AI_TIMEOUT = 240_000, LOCK_SECONDS = 45, HISTORY = 30;
@@ -38,7 +37,7 @@ export async function askForPerson(tx: Tx, c: Conv, by: "visitor" | "agent" | "f
   await tx.q("insert into human_handoffs (org_id, conversation_id, requested_by, reason) values ($1,$2,$3,$4) on conflict do nothing", [c.org_id, c.id, by, reason.slice(0, 500)]);
   await tx.q("update conversations set status = 'waiting' where id = $1", [c.id]);
   await event(tx, c, "handoff_requested");
-  if (c.channel === "widget") await tx.q("select app.queue_handoff_alert($1,$2)", [c.id, config().APP_URL]);
+  if (c.channel === "widget") await tx.q("select app.queue_handoff_alert($1,$2)", [c.id, await siteUrl(tx, c.org_id)]);
 }
 
 // ---- the AI's turn

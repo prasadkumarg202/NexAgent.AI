@@ -41,6 +41,10 @@ export const workspaces = (tx: Tx, userId: string) =>
     `select o.id, o.type, o.name, o.slug, m.role_key from memberships m join organizations o on o.id = m.org_id
      where m.user_id = $1 and o.id in (select app.org_ids()) order by o.type, o.name`, [userId]);
 
+/** Where a customer's website loads the chat from: the agency's chat address, else its main one, else the shared one. */
+export async function chatUrl(tx: Tx, orgId: string) {
+  return urlOn((await tx.one("select coalesce(app.agency_host($1, 'chat'), app.agency_host($1)) h", [orgId]))?.h);
+}
 /** The address an account's people should see: the agency's own domain once verified, or the shared one. */
 export async function siteUrl(tx: Tx, orgId: string) {
   return urlOn((await tx.one("select app.agency_host($1) h", [orgId]))?.h);
