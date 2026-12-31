@@ -1,6 +1,6 @@
 // Voice set-up and call history for signed-in people. Live calls are in ../voice.
 import type { z } from "zod";
-import { config } from "../config";
+import { config, urlOn } from "../config";
 import { encryptSecret, newToken, tokenHash } from "../crypto";
 import type { Tx } from "../db";
 import { ApiError, notFound } from "../errors";
@@ -9,8 +9,8 @@ import { placeCall } from "../voice/twilio";
 import { audit, need, type Ctx } from "./tenants";
 
 const TICKET = "now() + interval '2 minutes'";
-export const publicUrl = (path: string) => config().APP_URL.replace(/\/$/, "") + path;
-export const socketUrl = (path: string) => (config().VOICE_URL ?? publicUrl("").replace(/^http/, "ws")).replace(/\/$/, "") + path;
+/** Where phone companies reach us: the agency's own domain when it has one, so customers never see the platform's. */
+const home = async (tx: Tx, orgId: string) => urlOn((await tx.one("select app.agency_host($1) h", [orgId]))?.h);
 
 async function agentOf(tx: Tx, id: string, perm: string) {
   const a = await tx.one<{ id: string; org_id: string; name: string; status: string }>("select id, org_id, name, status from ai_agents where id = $1 and deleted_at is null", [id]);
@@ -27,7 +27,8 @@ export async function overview(tx: Tx, orgId: string) {
     await tx.q("select id, phone, person, purpose, evidence, given_at from voice_consents where org_id = $1 and revoked_at is null order by created_at desc limit 200", [orgId]),
     await tx.q("select * from app.usable_voice_connections($1)", [orgId]),
   ];
-  return { agents, numbers: numbers.map((n) => ({ ...n, ...(n.carrier === "twilio" ? { webhookUrl: publicUrl(`/voice/twilio/${n.id}/incoming`) } : {}) })), consents, connections, builtin: !!config().SPEECH_URL };
+  const at = await home(tx, orgId);
+  return { agents, numbers: numbers.map((n) => ({ ...n, ...(n.carrier === "twilio" ? { webhookUrl: `${at}/voice/twilio/${n.id}/incoming` } : {}) })), consents, connections, builtin: !!config().SPEECH_URL };
 }
 export async function calls(tx: Tx, orgId: string, before?: string) {
   await need(tx, orgId, "agents.read", "customer");
@@ -90,8 +91,9 @@ export async function addNumber(c: Ctx, orgId: string, i: z.infer<typeof S.NewVo
   const r = await c.tx.one("insert into voice_numbers (org_id, agent_id, e164, carrier, connection_id, stream_secret_hash) values ($1,$2,$3,$4,$5,$6) returning id", [orgId, i.agentId, i.e164, i.carrier, i.connectionId, secret && tokenHash(secret)]);
   const id = r!.id as string;
   await audit(c, orgId, "voice.number_added", ["voice_number", id], { name: i.e164 });
+  const at = await home(c.tx, orgId);
   // The Exotel address holds a password and is shown only now.
-  return { id, setupUrl: secret ? socketUrl("/voice/exotel").replace("://", `://${id}:${secret}@`) : publicUrl(`/voice/twilio/${id}/incoming`) };
+  return { id, setupUrl: secret ? `${at}/voice/exotel`.replace(/^http/, "ws").replace("://", `://${id}:${secret}@`) : `${at}/voice/twilio/${id}/incoming` };
 }
 export async function removeNumber(c: Ctx, id: string) {
   const r = await c.tx.one("update voice_numbers set deleted_at = now() where id = $1 and deleted_at is null returning org_id, e164", [id]);
@@ -118,7 +120,7 @@ export async function browserCall(c: Ctx, agentId: string) {
   if (!(await c.tx.one("select 1 from voice_settings where agent_id = $1 and enabled", [agentId]))) throw new ApiError(409, "voice_off", "Turn on voice for this agent first.");
   const ticket = newToken();
   const r = await c.tx.one(`insert into voice_calls (org_id, agent_id, channel, direction, status, ticket_hash, ticket_expires_at, created_by) values ($1,$2,'browser','inbound','ringing',$3,${TICKET},$4) returning id`, [a.org_id, agentId, tokenHash(ticket), c.user.id]);
-  return { id: r!.id as string, ticket, url: socketUrl("/voice/browser") };
+  return { id: r!.id as string, ticket, /** Relative, so the browser stays on the host name it is using. */ url: (config().VOICE_URL?.replace(/\/$/, "") ?? "") + "/voice/browser" };
 }
 /** The database refuses this without live consent for that exact number, and outside the agent's calling hours. */
 export async function outboundCall(c: Ctx, orgId: string, i: z.infer<typeof S.NewOutboundCall>) {

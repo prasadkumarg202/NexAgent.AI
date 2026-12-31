@@ -53,12 +53,14 @@ export async function hostBrand(host: string | null): Promise<HostBrand> {
   return r ? { kind: "agency", orgId: r.org_id, slug: r.slug, use: r.kind } : null;
 }
 
-/** Traefik's dynamic configuration: one router with its own certificate for each verified domain. */
+/** Traefik's dynamic configuration: routers with their own certificate for each verified domain. Calls go to the voice service. */
 export async function traefikConfig() {
   const hosts = (await asPublic((tx) => tx.q<{ h: string }>("select h from app.live_hosts() h"))).map((r) => r.h), c = config();
   if (!hosts.length) return {};
   return { http: {
-    routers: Object.fromEntries(hosts.map((h) => [`domain-${h.replaceAll("-", "--").replaceAll(".", "-")}`, { rule: `Host(\`${h}\`)`, entryPoints: [c.TRAEFIK_ENTRYPOINT], service: "nexagent-domains", tls: { certResolver: c.TRAEFIK_RESOLVER } }])),
-    services: { "nexagent-domains": { loadBalancer: { servers: [{ url: "http://nexagent-web:3000" }] } } },
+    // Traefik prefers the longer rule, so /voice/ wins over the whole host.
+    routers: Object.fromEntries(hosts.flatMap((h) => ([["domain", "", "nexagent-domains"], ["voice", " && PathPrefix(`/voice/`)", "nexagent-voice"]] as const).map(([name, path, service]) =>
+      [`${name}-${h.replaceAll("-", "--").replaceAll(".", "-")}`, { rule: `Host(\`${h}\`)${path}`, entryPoints: [c.TRAEFIK_ENTRYPOINT], service, tls: { certResolver: c.TRAEFIK_RESOLVER } }]))),
+    services: { "nexagent-domains": { loadBalancer: { servers: [{ url: "http://nexagent-web:3000" }] } }, "nexagent-voice": { loadBalancer: { servers: [{ url: "http://nexagent-voice:3001" }] } } },
   } };
 }

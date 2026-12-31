@@ -32,4 +32,7 @@ export async function sendMail(db: pg.Pool, send: (m: Mail) => Promise<unknown>)
   }
   return { sent, failed: rows.length - sent };
 }
+/** Closes calls whose audio never arrived or whose server stopped. The longest allowed call is one hour. */
+export const closeStaleCalls = async (db: pg.Pool) => (await db.query(`update voice_calls set status = 'failed', end_reason = 'lost', ended_at = now(), ticket_hash = null
+  where (status in ('queued', 'ringing') and created_at < now() - interval '10 minutes') or (status = 'in_progress' and started_at < now() - interval '2 hours')`)).rowCount ?? 0;
 export const cleanUp = async (db: pg.Pool) => { await db.query("delete from sessions where expires_at < now()"); await db.query("delete from password_resets where expires_at < now()"); };

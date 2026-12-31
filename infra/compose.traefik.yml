@@ -10,4 +10,14 @@ services:
       traefik.http.routers.nexagent.entrypoints: websecure
       traefik.http.routers.nexagent.tls.certresolver: letsencrypt
       traefik.http.services.nexagent.loadbalancer.server.port: "3000"
+  voice:
+    # The alias is how Traefik finds calls on an agency's own domain.
+    networks: { default: {}, traefik-proxy: { aliases: [nexagent-voice] } }
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik-proxy
+      traefik.http.routers.nexagent-calls.rule: Host(`${APP_HOST}`) && PathPrefix(`/voice/`)
+      traefik.http.routers.nexagent-calls.entrypoints: websecure
+      traefik.http.routers.nexagent-calls.tls.certresolver: letsencrypt
+      traefik.http.services.nexagent-calls.loadbalancer.server.port: "3001"
 networks: { traefik-proxy: { external: true } }

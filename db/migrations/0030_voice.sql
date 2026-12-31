@@ -135,6 +135,7 @@ create table voice_calls (
   agent_id uuid not null,
   number_id uuid,
   consent_id uuid,
+  -- Deleting the conversation deletes the transcript. The call's length stays, because it was billed.
   conversation_id uuid,
   channel text not null check (channel in ('browser', 'twilio', 'exotel')),
   direction text not null check (direction in ('inbound', 'outbound')),
@@ -159,6 +160,7 @@ create table voice_calls (
   foreign key (agent_id, org_id) references ai_agents (id, org_id) on delete cascade,
   foreign key (number_id, org_id) references voice_numbers (id, org_id),
   foreign key (consent_id, org_id) references voice_consents (id, org_id),
+  foreign key (conversation_id, org_id) references conversations (id, org_id) on delete set null (conversation_id),
   check ((channel = 'browser') = (number_id is null)),
   -- No consent, no outbound call. The trigger below also checks that it is live and for this number.
   check (direction = 'inbound' or consent_id is not null)

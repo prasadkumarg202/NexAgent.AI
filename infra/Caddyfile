@@ -1,4 +1,6 @@
 {$APP_HOST} {
 	encode zstd gzip
+	# Phone and browser calls
+	reverse_proxy /voice/* voice:3001
 	reverse_proxy web:3000
 }

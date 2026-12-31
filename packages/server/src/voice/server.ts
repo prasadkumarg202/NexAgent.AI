@@ -67,7 +67,7 @@ export function voiceServer(o: { maxCalls: number }): VoiceServer {
       let body = ""; for await (const c of req) { body += c; if (body.length > 65_536) return done(413); }
       // A full server says it is busy, so the caller hears an engaged tone and not silence.
       if (m[2] === "incoming" && (closing || calls.size + opening >= o.maxCalls)) return done(200, '<?xml version="1.0" encoding="UTF-8"?><Response><Reject reason="busy"/></Response>');
-      const r = await twilioWebhook(m[1]!, m[2] as "incoming", path, Object.fromEntries(new URLSearchParams(body)), req.headers["x-twilio-signature"] as string | undefined);
+      const r = await twilioWebhook(m[1]!, m[2] as "incoming", path, Object.fromEntries(new URLSearchParams(body)), req.headers["x-twilio-signature"] as string | undefined, req.headers.host);
       done(r.status, r.body);
     } catch (e) { log("error", "voice webhook", { path: path.split("?")[0], error: (e as Error).message }); if (!res.headersSent) done(500); }
   });

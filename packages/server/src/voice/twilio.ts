@@ -5,7 +5,6 @@ import { asTenant } from "../db";
 import { connection, failCall, issueTicket, log, numberRoute, refusal } from "./calls";
 
 const base = () => config().APP_URL.replace(/\/$/, "");
-const socket = () => (config().VOICE_URL ?? base().replace(/^http/, "ws")).replace(/\/$/, "");
 /** Twilio signs the full address followed by every form field, sorted by name. */
 export function twilioSignature(token: string, url: string, form: Record<string, string>) {
   return createHmac("sha1", token).update(url + Object.keys(form).sort().map((k) => k + form[k]).join("")).digest("base64");
@@ -15,8 +14,8 @@ const xml = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const say = (body: string) => ({ status: 200, body: `<?xml version="1.0" encoding="UTF-8"?><Response>${body}</Response>` });
 const DENIED = { status: 403, body: "" };
 
-/** `path` is the address as Twilio called it, with its query. */
-export async function twilioWebhook(numberId: string, action: "incoming" | "status" | "after", path: string, form: Record<string, string>, signature: string | undefined): Promise<{ status: number; body: string }> {
+/** `path` is the address as Twilio called it, with its query. `host` is the name it called, which may be an agency's own domain. */
+export async function twilioWebhook(numberId: string, action: "incoming" | "status" | "after", path: string, form: Record<string, string>, signature: string | undefined, host = ""): Promise<{ status: number; body: string }> {
   const route = await numberRoute(numberId);
   if (!route || route.carrier !== "twilio" || !signature) return DENIED;
   const orgId = route.org_id, sid = form.CallSid ?? "";
@@ -24,8 +23,10 @@ export async function twilioWebhook(numberId: string, action: "incoming" | "stat
     const x = await tx.one("select id, agent_id, e164, connection_id from voice_numbers where id = $1", [numberId]);
     return x && { agent_id: x.agent_id as string, e164: x.e164 as string, conn: await connection(tx, x.connection_id) };
   });
-  if (!n?.conn || !same(signature, twilioSignature(n.conn.secret, base() + path, form)) || form.AccountSid !== n.conn.account_id || !/^CA[0-9a-f]{32}$/.test(sid)) return DENIED;
-  const ours = new URL(path, base()).searchParams.get("call");
+  // The signature covers the address, so a made-up host name never matches.
+  const at = n?.conn && [base(), `${base().split("://")[0]}://${host}`].find((x) => same(signature, twilioSignature(n.conn!.secret, x + path, form)));
+  if (!n?.conn || !at || form.AccountSid !== n.conn.account_id || !/^CA[0-9a-f]{32}$/.test(sid)) return DENIED;
+  const ours = new URL(path, at).searchParams.get("call");
 
   if (action === "status") {
     const to = ({ busy: "busy", "no-answer": "no_answer", canceled: "cancelled", failed: "failed", completed: "failed" } as Record<string, string>)[form.CallStatus ?? ""];
@@ -55,7 +56,7 @@ export async function twilioWebhook(numberId: string, action: "incoming" | "stat
     return issueTicket(tx, call.id);
   });
   if (!t) return say(ours ? "<Hangup/>" : '<Reject reason="busy"/>');
-  return say(`<Connect><Stream url="${xml(socket() + "/voice/twilio/stream")}"><Parameter name="ticket" value="${xml(t)}"/></Stream></Connect><Redirect method="POST">${xml(`${base()}/voice/twilio/${numberId}/after`)}</Redirect>`);
+  return say(`<Connect><Stream url="${xml((config().VOICE_URL?.replace(/\/$/, "") ?? at.replace(/^http/, "ws")) + "/voice/twilio/stream")}"><Parameter name="ticket" value="${xml(t)}"/></Stream></Connect><Redirect method="POST">${xml(`${at}/voice/twilio/${numberId}/after`)}</Redirect>`);
 }
 
 /** Asks Twilio to ring someone. Consent and calling hours were checked when the call was queued, and consent is checked again here. */

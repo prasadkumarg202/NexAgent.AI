@@ -16,7 +16,7 @@
     "create-admin": "tsx packages/server/src/cli/create-admin.ts",
     "openapi": "tsx packages/server/src/cli/openapi.ts > docs/openapi.json",
     "build:web": "pnpm --filter @agentops/web build",
-    "build:services": "pnpm --filter @agentops/worker build && esbuild packages/server/src/cli/migrate.ts packages/server/src/cli/create-admin.ts --bundle --platform=node --format=esm --target=node22 --packages=external --out-extension:.js=.mjs --outdir=packages/server/dist"
+    "build:services": "pnpm --filter @agentops/worker --filter @agentops/voice build && esbuild packages/server/src/cli/migrate.ts packages/server/src/cli/create-admin.ts --bundle --platform=node --format=esm --target=node22 --packages=external --out-extension:.js=.mjs --outdir=packages/server/dist"
   },
   "devDependencies": {
     "tsx": "^4.23.18",
