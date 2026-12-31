@@ -11,6 +11,8 @@ import * as T from "./services/tenants";
 import * as B from "./services/billing";
 import { chatRoutes } from "./routes/chat";
 import { voiceRoutes } from "./routes/voice";
+import { crmRoutes } from "./routes/crm";
+import { workflowRoutes } from "./routes/workflows";
 import * as A from "./services/agents";
 import * as K from "./services/knowledge";
 import * as P from "./services/providers";
@@ -199,6 +201,9 @@ user("GET", "/orgs/:id/audit", "Audit log, newest first", undefined, (c, r) => {
 });
 chatRoutes(open, user, readBody);
 voiceRoutes(user);
+crmRoutes(user);
+workflowRoutes(open, user, readBody);
+routes.find((r) => r.path === "/hooks/:token")!.external = true;
 open("GET", "/health", "Database and Redis check", undefined, async () => {
   try { await Promise.all([asPublic((tx) => tx.q("select 1")), asAuth((tx) => tx.q("select 1")), redis().ping()]); return { ok: true }; }
   catch { throw new ApiError(503, "unhealthy", "A dependency is down."); }
@@ -237,7 +242,7 @@ function sameOrigin(req: Request) {
 /** The whole REST API as one function of Request to Response, so tests can call it without a server. */
 export async function handle(req: Request): Promise<Response> {
   const started = Date.now(), url = new URL(req.url), id = crypto.randomUUID();
-  const path = url.pathname.replace(/^\/api\/v1/, "");
+  const path = url.pathname.replace(/^\/api\/v1/, ""), shown = path.replace(/^\/hooks\/.*/, "/hooks/…"); // that address holds a secret
   let res: Response, userId: string | undefined;
   try {
     // An unknown address is reported the same way as before, so matching first reveals nothing new.
@@ -266,13 +271,13 @@ export async function handle(req: Request): Promise<Response> {
     res = out instanceof Response ? out : Response.json(out ?? { ok: true });
   } catch (e) {
     const err = e instanceof ApiError ? e : fromDb(e);
-    if (!err) console.error(JSON.stringify({ level: "error", id, path, error: (e as Error)?.stack ?? String(e) }));
+    if (!err) console.error(JSON.stringify({ level: "error", id, path: shown, error: (e as Error)?.stack ?? String(e) }));
     const x = err ?? new ApiError(500, "internal", "Something went wrong on our side. Try again.");
     res = Response.json({ error: { code: x.code, message: x.message, fields: x.fields, requestId: id } }, { status: x.status });
   }
   if (!res.headers.has("cache-control")) res.headers.set("cache-control", "no-store");
   res.headers.set("x-request-id", id);
-  if (path !== "/health") console.log(JSON.stringify({ level: "info", id, method: req.method, path, status: res.status, ms: Date.now() - started, userId }));
+  if (path !== "/health") console.log(JSON.stringify({ level: "info", id, method: req.method, path: shown, status: res.status, ms: Date.now() - started, userId }));
   return res;
 }
 
