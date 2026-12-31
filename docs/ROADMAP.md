@@ -13,7 +13,7 @@ A line is ticked only when it is built and has a passing test. "Tested by" names
 | 5 | Customer gets access | ✅ | API, Browser |
 | 6 to 9 | Customer creates an agent, picks a model, adds documents and tests it | Phase 2 | |
 | 10 to 14 | Agent goes on a website, a visitor chats, a person can take over | Phase 3 | |
-| 15 to 18 | Usage is recorded, charged and reported | ✅ on this side. Agents must call it | API, Browser |
+| 15 to 18 | Usage is recorded, charged and reported | ✅ Agent replies record it and obey the limits. Voice must call it | API, Browser |
 
 The website widget, usage charges and the usage report are part of the MVP, so they come before WhatsApp, voice and email.
 

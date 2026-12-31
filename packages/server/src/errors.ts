@@ -21,6 +21,7 @@ export function fromDb(e: any): ApiError | undefined {
     if (e.constraint?.startsWith("payments_")) return conflict("duplicate_payment", "A payment with this reference is already recorded.");
     if (e.constraint === "custom_domains_one_holder") return conflict("domain_held", "Another account already uses this address. If it's yours, remove the old verification record first, then check again later.");
     if (e.constraint === "custom_domains_one_per_kind") return conflict("domain_kind", "You already have a working address of this kind. Remove it first.");
+    if (e.constraint === "ai_models_provider_id_model_key") return new ApiError(409, "duplicate", "That model is already in the list.", { model: "Already in the list." });
     return conflict("duplicate", "That already exists.");
   }
   if (e?.code === "42501") return forbidden();

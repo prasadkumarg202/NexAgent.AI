@@ -11,6 +11,10 @@ import * as T from "./services/tenants";
 import * as B from "./services/billing";
 import * as I from "./services/invoices";
 import * as D from "./services/domains";
+import * as A from "./services/agents";
+import * as K from "./services/knowledge";
+import * as P from "./services/providers";
+import { streamAgent } from "./services/agent-runner";
 
 export const cookieName = () => (isSecure() ? "__Host-aos" : "aos");
 const cookie = (value: string, maxAge: number) => `${cookieName()}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isSecure() ? "; Secure" : ""}`;
@@ -27,6 +31,10 @@ function open<B extends z.ZodType | undefined>(method: string, path: string, sum
 /** Signed-in route. The handler runs in one transaction, limited by RLS to what the user may reach. */
 function user<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (c: T.Ctx, r: Req, body: Out<B>) => Promise<unknown>) {
   routes.push({ method, path, summary, public: false, body, run: (r, b, u) => asUser(u.id, (tx) => run({ tx, user: u, ip: r.meta.ip }, r, b)) });
+}
+/** Signed-in route that manages its own transactions, for work that waits on other services. */
+function custom<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (r: Req, body: Out<B>, u: auth.User) => Promise<unknown>) {
+  routes.push({ method, path, summary, public: false, body, run });
 }
 
 // ---- sign-in
@@ -123,6 +131,64 @@ open("GET", "/brand/:id/:kind", "A public logo or favicon", undefined, async (r)
   if (!a) throw notFound("That image");
   return new Response(new Uint8Array(a.bytes), { headers: { "content-type": a.mime, "cache-control": "public, max-age=86400", "content-security-policy": "default-src 'none'", "x-content-type-options": "nosniff" } });
 });
+// ---- AI providers
+user("GET", "/orgs/:id/providers", "List an account's AI providers and models. Keys are never returned", undefined, (c, r) => P.list(c.tx, r.params.id!));
+custom("POST", "/orgs/:id/providers", "Connect an AI provider. The key is checked first, then stored encrypted", S.NewProvider, (r, b, u) => P.create(u, r.meta.ip, r.params.id!, b));
+custom("PATCH", "/providers/:id", "Turn a provider on or off, share it, or replace its key", S.EditProvider, (r, b, u) => P.edit(u, r.meta.ip, r.params.id!, b));
+user("DELETE", "/providers/:id", "Remove a provider and its key", undefined, (c, r) => P.remove(c, r.params.id!));
+user("POST", "/providers/:id/models", "Add a model", S.NewModel, (c, r, b) => P.addModel(c, r.params.id!, b));
+user("PATCH", "/models/:id", "Turn a model on or off, or change its price", S.EditModel, (c, r, b) => P.editModel(c, r.params.id!, b));
+user("DELETE", "/models/:id", "Remove a model", undefined, (c, r) => P.removeModel(c, r.params.id!));
+user("GET", "/orgs/:id/models", "List the models a customer's agents can use", undefined, (c, r) => P.usable(c.tx, r.params.id!));
+
+// ---- agents
+user("GET", "/orgs/:id/agents", "List a customer's agents", undefined, (c, r) => A.list(c.tx, r.params.id!));
+user("POST", "/orgs/:id/agents", "Create an agent from a type's starting instructions", S.NewAgent, (c, r, b) => A.create(c, r.params.id!, b));
+user("GET", "/agents/:id", "Get an agent's draft and versions", undefined, (c, r) => A.get(c.tx, r.params.id!));
+user("PATCH", "/agents/:id", "Save the draft, rename, pause or resume", S.EditAgent, (c, r, b) => A.edit(c, r.params.id!, b));
+user("DELETE", "/agents/:id", "Delete an agent", undefined, (c, r) => A.remove(c, r.params.id!));
+user("POST", "/agents/:id/publish", "Publish the draft as a new version", undefined, (c, r) => A.publish(c, r.params.id!));
+user("POST", "/agents/:id/versions/:version/restore", "Copy a version back into the draft", undefined, (c, r) => A.restore(c, r.params.id!, r.params.version!));
+custom("POST", "/agents/:id/test", "Try the draft or a version. Streams server-sent events: text, then done with the full result", S.TestAgent, async (r, b, u) => {
+  await limit("playground", u.id, 200, 3600);
+  const org = await asUser(u.id, async (tx) => { const a = await A.get(tx, r.params.id!); await T.need(tx, a.org_id, "agents.write"); if (b.versionId && !a.versions.some((v) => v.id === b.versionId)) throw notFound("That version"); return a.org_id; });
+  const gone = new AbortController(), enc = new TextEncoder();
+  const it = streamAgent({ orgId: org, agentId: r.params.id!, conversationId: null, messageId: crypto.randomUUID(), channel: "playground", history: b.messages, draft: !b.versionId, versionId: b.versionId, trace: true, signal: AbortSignal.any([gone.signal, r.req.signal]) });
+  return new Response(new ReadableStream({
+    async pull(ctl) {
+      const send = (x: object) => ctl.enqueue(enc.encode(`data: ${JSON.stringify(x)}\n\n`));
+      try {
+        const n = await it.next();
+        if (!n.done) return send(n.value);
+        // What a reply cost the platform is not the customer's to see.
+        const usage = n.value.usage && { ...n.value.usage, costUsdMicros: undefined };
+        send({ type: "done", result: { ...n.value, usage } });
+      } catch (e) { console.error(JSON.stringify({ level: "error", msg: "playground", error: (e as Error).stack })); send({ type: "error", message: "Something went wrong on our side. Try again." }); }
+      ctl.close();
+    },
+    // Keep reading after an abort, so that the runner can finish its own bookkeeping.
+    async cancel() { gone.abort(); try { while (!(await it.next()).done); } catch { /* already logged */ } },
+  }), { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" } });
+});
+
+// ---- knowledge
+user("GET", "/orgs/:id/knowledge", "List a customer's knowledge bases", undefined, (c, r) => K.list(c.tx, r.params.id!));
+user("POST", "/orgs/:id/knowledge", "Create a knowledge base", S.NewKnowledge, (c, r, b) => K.create(c, r.params.id!, b));
+user("GET", "/knowledge/:id", "Get a knowledge base and the state of its documents", undefined, (c, r) => K.get(c.tx, r.params.id!));
+user("PATCH", "/knowledge/:id", "Rename a knowledge base", S.NewKnowledge, (c, r, b) => K.rename(c, r.params.id!, b));
+user("DELETE", "/knowledge/:id", "Delete a knowledge base and its documents", undefined, (c, r) => K.remove(c, r.params.id!));
+user("POST", "/knowledge/:id/text", "Add typed text", S.NewText, (c, r, b) => K.addText(c, r.params.id!, b));
+user("POST", "/knowledge/:id/pages", "Add a web page, a website or a sitemap", S.NewPages, (c, r, b) => K.addPages(c, r.params.id!, b));
+custom("PUT", "/knowledge/:id/files", "Upload a document as the raw request body, up to 10 MB. Give its name in ?name=", undefined, async (r, _b, u) => {
+  await limit("upload", u.id, 300, 3600);
+  await asUser(u.id, (tx) => K.get(tx, r.params.id!)); // refuse before reading a large body
+  const bytes = await readBody(r.req, K.MAX_FILE, "Use a file under 10 MB.");
+  return asUser(u.id, (tx) => K.addFile({ tx, user: u, ip: r.meta.ip }, r.params.id!, r.query.get("name") ?? "", bytes));
+});
+custom("POST", "/knowledge/:id/search", "See what an agent would find for a question", S.SearchKnowledge, (r, b, u) => K.test(u, r.params.id!, b.q));
+user("POST", "/documents/:id/reprocess", "Read a document or website again", undefined, (c, r) => K.reprocess(c, r.params.id!));
+user("DELETE", "/documents/:id", "Delete a document. Agents stop using it at once", undefined, (c, r) => K.removeDocument(c, r.params.id!));
+
 user("GET", "/orgs/:id/audit", "Audit log, newest first", undefined, (c, r) => {
   const before = r.query.get("before") ?? undefined;
   if (before && !z.iso.datetime().safeParse(before).success) throw new ApiError(422, "invalid", "before must be a timestamp.");
@@ -146,9 +212,9 @@ function match(method: string, path: string) {
   throw seen ? new ApiError(405, "method", "That method isn't supported here.") : notFound("That address");
 }
 
-async function readBody(req: Request, max: number): Promise<Buffer> {
+async function readBody(req: Request, max: number, tooBig = "That is too large."): Promise<Buffer> {
   const chunks: Uint8Array[] = []; let n = 0;
-  for await (const c of (req.body ?? []) as unknown as AsyncIterable<Uint8Array>) { if ((n += c.length) > max) throw new ApiError(413, "too_large", "That is too large."); chunks.push(c); }
+  for await (const c of (req.body ?? []) as unknown as AsyncIterable<Uint8Array>) { if ((n += c.length) > max) throw new ApiError(413, "too_large", tooBig); chunks.push(c); }
   return Buffer.concat(chunks);
 }
 /** The last hop is the one our own proxy added. Anything before it can be forged. */
@@ -186,7 +252,7 @@ export async function handle(req: Request): Promise<Response> {
     let body: unknown;
     if (route.body) {
       let raw: unknown;
-      try { raw = JSON.parse((await readBody(req, 100_000)).toString("utf8")); } catch (e) { throw e instanceof ApiError ? e : new ApiError(400, "bad_json", "The request isn't valid JSON."); }
+      try { raw = JSON.parse((await readBody(req, 500_000)).toString("utf8")); } catch (e) { throw e instanceof ApiError ? e : new ApiError(400, "bad_json", "The request isn't valid JSON."); }
       const p = route.body.safeParse(raw);
       if (!p.success) throw new ApiError(422, "invalid", p.error.issues[0]!.message, Object.fromEntries(p.error.issues.map((i) => [i.path.join("."), i.message]).reverse()));
       body = p.data;
