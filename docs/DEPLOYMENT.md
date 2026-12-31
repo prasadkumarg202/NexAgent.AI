@@ -17,7 +17,7 @@ docker network ls | grep traefik
 
 - **Traefik is listed:** keep the Traefik line in `.env`. If the network isn't named `traefik-proxy`, change it in `infra/compose.traefik.yml`.
 - **Nothing is listed:** use the Caddy line in `.env`.
-- **Another project's Caddy or Nginx is listed:** use the shared line in `.env`, and set `SHARED_NETWORK` to that container's Docker network. Then add this app to that web server. For Caddy, back up its Caddyfile, add the lines below, run `caddy validate`, then `caddy reload`:
+- **Another project's Caddy or Nginx is listed:** use the shared line in `.env`, and set `SHARED_NETWORK` to that container's Docker network. Then add this app to that web server. For Caddy, back up its Caddyfile, add the lines below, run `caddy validate`, then `caddy reload`. If that Caddy has `admin off`, version 2.11 or later reloads with `docker kill -s USR1 CONTAINER` instead. If it has a catch-all `:80` site, also add `http://app.example.com` with a redirect to HTTPS:
 
 ```
 app.example.com {
@@ -41,10 +41,7 @@ docker compose ps         # web and worker should say healthy
 Create the first Super Admin. The password is typed, not stored in your shell history:
 
 ```sh
-read -rp "Email: " ADMIN_EMAIL; read -rp "Name: " ADMIN_NAME; read -rsp "Password (12+ characters): " ADMIN_PASSWORD; echo
-export ADMIN_EMAIL ADMIN_NAME ADMIN_PASSWORD
-docker compose run --rm migrate node packages/server/dist/create-admin.mjs
-unset ADMIN_PASSWORD
+scripts/create-admin.sh
 ```
 
 This also adds the three example plans. Change their prices under Plans.
