@@ -1,0 +1,22 @@
+# Security checklist
+
+| Area | Status |
+| --- | --- |
+| Row Level Security on every table, checked by a test that fails if one is missed | ✅ |
+| App logins can't bypass it, own tables or read password hashes | ✅ |
+| Passwords hashed with argon2id. Session, invitation and reset tokens stored only as hashes | ✅ |
+| Sessions end after 14 days, or 7 days unused. A password change ends the others | ✅ |
+| Sign-in limits per account and per address. If Redis is down, sign-in stops rather than going unlimited | ✅ |
+| Changes accepted only from the app's own pages (cross-site request forgery) | ✅ |
+| Scripts limited by a per-page content security policy | ✅ |
+| All input validated on the server. Uploads checked by content, SVG refused | ✅ |
+| Audit log and payments can't be edited, even by the database owner's normal queries | ✅ |
+| Queued mail can't be read by the app, and its links are erased after sending | ✅ |
+| Secrets only in `.env`, which is not in Git | ✅ |
+| Backups checked by reading them back | ✅ |
+| Copies of backups kept off the server, and encrypted | Open. You set this up |
+| Two-step sign-in | Open. Recommended for Super Admins before real customers join |
+| AI key encryption, prompt-injection protection, tenant-safe retrieval | Phase 2 |
+| Webhook signatures | Phase 3 and 5 |
+| Data export, deletion and retention for GDPR and India's DPDP Act | Open. Needed before real customer data. Have the privacy terms checked by a lawyer |
+| Independent security test | Open. Before launch |

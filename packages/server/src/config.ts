@@ -3,7 +3,7 @@ import { z } from "zod";
 const schema = z.object({
   NODE_ENV: z.string().default("development"),
   APP_URL: z.url().default("http://localhost:3000"),
-  PLATFORM_NAME: z.string().default("AgentOps AI"),
+  PLATFORM_NAME: z.string().default("NexAgent AI"),
   DATABASE_URL_APP: z.string().min(1),
   DATABASE_URL_AUTH: z.string().min(1),
   REDIS_URL: z.string().min(1),

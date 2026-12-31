@@ -1,6 +1,7 @@
 import { config, tenants } from "@agentops/server";
 import { Shell } from "@/components/shell";
 import { load, platformWorkspace, requireUser } from "@/lib/session";
+export const generateMetadata = () => ({ title: config().PLATFORM_NAME });
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const u = await requireUser(); await platformWorkspace();
   const n = (await load((tx) => tenants.workspaces(tx, u.id))).length;

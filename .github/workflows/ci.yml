@@ -1,0 +1,23 @@
+name: CI
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: sudo apt-get update && sudo apt-get install -y redis-server postgresql-16 postgresql-16-pgvector && sudo systemctl stop redis-server
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - run: pnpm -s openapi
+      - run: git diff --exit-code docs/openapi.json || (echo "Run pnpm openapi and commit the result" && exit 1)
+      - run: docker build -f infra/Dockerfile --target web . && docker build -f infra/Dockerfile --target services .

@@ -2,17 +2,27 @@
   "name": "agentops",
   "private": true,
   "packageManager": "pnpm@10.33.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm --filter @agentops/web dev",
-    "build": "pnpm --filter @agentops/web build && pnpm --filter @agentops/worker build",
+    "build": "pnpm build:web && pnpm build:services",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter @agentops/web lint",
     "test": "scripts/with-test-services.sh pnpm --filter @agentops/server test",
     "test:e2e": "scripts/with-test-services.sh node scripts/e2e.mjs",
     "migrate": "tsx packages/server/src/cli/migrate.ts",
     "create-admin": "tsx packages/server/src/cli/create-admin.ts",
-    "openapi": "tsx packages/server/src/cli/openapi.ts > docs/openapi.json"
+    "openapi": "tsx packages/server/src/cli/openapi.ts > docs/openapi.json",
+    "build:web": "pnpm --filter @agentops/web build",
+    "build:services": "pnpm --filter @agentops/worker build && esbuild packages/server/src/cli/migrate.ts packages/server/src/cli/create-admin.ts --bundle --platform=node --format=esm --target=node22 --packages=external --out-extension:.js=.mjs --outdir=packages/server/dist"
   },
-  "devDependencies": { "tsx": "^4.23.18", "typescript": "~5.9.0", "@types/node": "^22", "playwright": "1.66.1" }
+  "devDependencies": {
+    "tsx": "^4.23.18",
+    "typescript": "~5.9.0",
+    "@types/node": "^22",
+    "playwright": "1.66.1",
+    "esbuild": "^0.28.2"
+  }
 }

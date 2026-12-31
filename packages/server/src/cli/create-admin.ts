@@ -3,7 +3,7 @@
 import pg from "pg";
 import { hashPassword } from "../crypto";
 
-const { ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD, PLATFORM_NAME = "AgentOps AI", DATABASE_URL_OWNER } = process.env;
+const { ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD, PLATFORM_NAME = "NexAgent AI", DATABASE_URL_OWNER } = process.env;
 if (!ADMIN_EMAIL || !ADMIN_NAME || (ADMIN_PASSWORD?.length ?? 0) < 12) throw new Error("Set ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD (12 characters or more).");
 const db = new pg.Client({ connectionString: DATABASE_URL_OWNER });
 await db.connect();

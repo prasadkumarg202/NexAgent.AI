@@ -1,0 +1,77 @@
+# Database
+
+SQL lives in `db/migrations`. Every table has a UUID key, timestamps, foreign keys and Row Level Security.
+
+## Built in Phase 1
+
+```mermaid
+erDiagram
+  organizations ||--o{ organizations : "parent of"
+  organizations ||--o| agencies : "details"
+  organizations ||--o| customers : "details"
+  organizations ||--o{ memberships : has
+  users ||--o{ memberships : holds
+  roles ||--o{ memberships : grants
+  roles ||--o{ role_permissions : has
+  permissions ||--o{ role_permissions : in
+  organizations ||--o{ invitations : sends
+  users ||--o{ sessions : has
+  users ||--o{ password_resets : requests
+  organizations ||--o{ pricing_plans : sells
+  pricing_plans ||--o{ subscriptions : "priced by"
+  organizations ||--o{ subscriptions : "buys and sells"
+  subscriptions ||--o{ payments : "paid by"
+  organizations ||--o| white_label_settings : "branded by"
+  organizations ||--o{ branding_assets : has
+  organizations ||--o{ audit_logs : records
+  organizations ||--o{ email_outbox : queues
+  organizations { uuid id PK
+    org_type type "platform, agency, customer"
+    uuid parent_id FK
+    text slug UK
+    org_status status }
+  memberships { uuid org_id FK
+    uuid user_id FK
+    text role_key FK }
+  subscriptions { uuid subscriber_org_id FK
+    uuid seller_org_id FK
+    bigint amount_minor "price copied at start"
+    subscription_status status
+    timestamptz current_period_end }
+  payments { text provider
+    text provider_ref "unique per seller"
+    bigint amount_minor "append-only" }
+```
+
+## Planned
+
+```mermaid
+erDiagram
+  customer ||--o{ ai_agents : owns
+  ai_agents ||--o{ agent_versions : "published as"
+  agent_versions ||--o{ agent_prompts : has
+  ai_providers ||--o{ ai_models : offers
+  ai_models ||--o{ agent_versions : "primary or fallback"
+  customer ||--o{ knowledge_bases : owns
+  knowledge_bases ||--o{ knowledge_documents : holds
+  knowledge_documents ||--o{ document_chunks : "split into"
+  document_chunks ||--|| embeddings : has
+  ai_agents }o--o{ knowledge_bases : uses
+  ai_agents ||--o{ conversations : holds
+  conversations ||--o{ messages : has
+  conversations ||--o{ human_handoffs : escalates
+  messages ||--o{ usage_records : costs
+  customer ||--o{ channel_connections : connects
+  channel_connections ||--o| whatsapp_accounts : is
+  channel_connections ||--o| voice_numbers : is
+  customer ||--o{ workflow_definitions : owns
+  workflow_definitions ||--o{ workflow_executions : runs
+  customer ||--o{ crm_contacts : owns
+  crm_contacts ||--o{ crm_leads : becomes
+  crm_contacts ||--o{ appointments : books
+  customer ||--o{ invoices : receives
+  customer ||--o| credit_wallets : has
+  agency ||--o{ custom_domains : verifies
+```
+
+`integrations`, `notifications`, `support_tickets` and `api_keys` also belong to one account each. All planned tables get the same access rules as today's.

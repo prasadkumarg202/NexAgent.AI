@@ -69,7 +69,7 @@ export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () =
     {spec.fields.map((f) => {
       const k = key(f.name), id = uid + k, err = errors[k]?.message, desc = [err && id + "e", f.hint && id + "h"].filter(Boolean).join(" ") || undefined;
       if (f.type === "hidden") return <input key={k} type="hidden" {...register(k)} />;
-      const reg = register(k, { onChange: (e) => { for (const s of spec.fields) if (s.slugFrom === f.name && !dirtyFields[key(s.name)] && !getFieldState(key(s.name)).isDirty) setValue(key(s.name), S.slugify(e.target.value)); } });
+      const reg = register(k, { onChange: (e) => { for (const s of spec.fields) if (s.slugFrom === f.name && !dirtyFields[key(s.name)] && !getFieldState(key(s.name)).isDirty) setValue(key(s.name), S.slugify(e.target.value), { shouldValidate: !!errors[key(s.name)] }); } });
       const common = { id, "aria-invalid": !!err || undefined, "aria-describedby": desc, ...reg };
       return <div key={k} className={cn("col-span-2", f.half && "sm:col-span-1")}>
         <label htmlFor={id} className="mb-1 block text-sm font-medium">{f.label}{f.optional && <span className="font-normal text-soft"> (optional)</span>}</label>

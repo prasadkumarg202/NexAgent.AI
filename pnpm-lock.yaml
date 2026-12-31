@@ -11,6 +11,9 @@ importers:
       '@types/node':
         specifier: ^22
         version: 22.20.8
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       playwright:
         specifier: 1.66.1
         version: 1.66.1

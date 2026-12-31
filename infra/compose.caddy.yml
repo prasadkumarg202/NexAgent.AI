@@ -1,0 +1,10 @@
+# For a server where nothing else uses ports 80 and 443. Caddy gets the certificate by itself.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment: { APP_HOST: "${APP_HOST:?set APP_HOST in .env}" }
+    volumes: [./infra/Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data]
+    depends_on: [web]
+volumes: { caddydata: {} }

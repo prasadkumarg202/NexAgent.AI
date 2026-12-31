@@ -300,7 +300,7 @@ describe("branding and mail", () => {
     while ((await sendMail(worker, async (m) => { got.push(m); })).sent);
     const mine = got.filter((m) => m.to === "mail@a1.test");
     expect(mine).toHaveLength(1); expect(mine[0]).toMatchObject({ fromName: "Alpha Bots", replyTo: "help@a.test" });
-    expect(JSON.stringify(mine[0])).not.toContain("AgentOps");
+    expect(JSON.stringify(mine[0])).not.toContain("NexAgent");
     expect((await owner.query("select count(*)::int n from email_outbox where body_text <> ''")).rows[0].n).toBe(0);
   });
   it("retries failed mail later", async () => {
