@@ -7,7 +7,7 @@ D=$(mktemp -d); export AIPORT=${TEST_AIPORT:-58000} PGPORT=${TEST_PGPORT:-55432}
 as_pg() { if [ "$(id -u)" = 0 ]; then runuser -u postgres -- "$@"; else "$@"; fi; }
 [ "$(id -u)" = 0 ] && chown postgres "$D"
 AIPID=
-stop() { [ -n "$AIPID" ] && kill "$AIPID" 2>/dev/null; as_pg "$PGBIN/pg_ctl" -D "$D/pg" -m immediate stop >/dev/null 2>&1 || true; redis-cli -p "$RPORT" shutdown nosave >/dev/null 2>&1 || true; rm -rf "$D"; }
+stop() { [ -n "$AIPID" ] && kill "$AIPID" 2>/dev/null || true; as_pg "$PGBIN/pg_ctl" -D "$D/pg" -m immediate stop >/dev/null 2>&1 || true; redis-cli -p "$RPORT" shutdown nosave >/dev/null 2>&1 || true; rm -rf "$D"; }
 trap stop EXIT
 as_pg "$PGBIN/initdb" -D "$D/pg" -U owner -A trust >/dev/null
 as_pg "$PGBIN/pg_ctl" -D "$D/pg" -w -l "$D/pg.log" -o "-p $PGPORT -k $D -c fsync=off" start >/dev/null

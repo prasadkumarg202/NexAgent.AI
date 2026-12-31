@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./shared": "./src/shared.ts"
+    "./shared": "./src/shared.ts",
+    "./voice-server": "./src/voice/server.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -17,11 +18,13 @@
     "ioredis": "^6.2.0",
     "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/nodemailer": "*",
     "@types/pg": "^8",
+    "@types/ws": "^8.18.2",
     "vitest": "^5.1.2"
   }
 }

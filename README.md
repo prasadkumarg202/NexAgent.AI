@@ -6,6 +6,7 @@ A white-label platform for agencies that sell AI chat and voice agents. The plat
 
 | Document | What it covers |
 | --- | --- |
+| [Voice](docs/VOICE.md) | Setting up calls, what is free and what isn't |
 | [Architecture](docs/ARCHITECTURE.md) | Services, tenant isolation, and the choices on free LLMs, n8n and voice |
 | [Database](docs/DATABASE.md) | ER diagram, for what exists and what is planned |
 | [Roadmap](docs/ROADMAP.md) | Phases, MVP checklist and status |

@@ -30,6 +30,7 @@
 | Gateway keys encrypted, and never sent back to a browser | ✅ |
 | Only an account's own members can change where its money goes, not even the platform | ✅ |
 | A domain works only after its owner proves control, and stops three days after the proof is removed | ✅ |
-| Webhook signatures for WhatsApp and voice | With those channels |
+| Twilio webhooks checked by signature, and Exotel streams by a password kept only as a hash | ✅ |
+| Webhook signatures for WhatsApp | With that channel |
 | Data export, deletion and retention for GDPR and India's DPDP Act | Open. Needed before real customer data. Have the privacy terms checked by a lawyer |
 | Independent security test | Open. Before launch |
