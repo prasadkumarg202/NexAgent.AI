@@ -39,7 +39,7 @@ async function side(n: string, e164: string): Promise<Side> {
   const cu = await ok("POST", `/agencies/${ag.id}/customers`, own, { name: `Clinic ${n}`, slug: `clinic-${n}`, contactEmail: `s@v${n}.test`, adminEmail: `boss@v${n}.test`, planId: p.id, interval: "month" }), boss = await join(cu.inviteUrl);
   const staff = await join((await ok("POST", `/orgs/${cu.id}/invitations`, boss, { email: `staff@v${n}.test`, role: "customer_employee" })).inviteUrl);
   // Plans that don't mention voice include none, so give both levels some minutes.
-  await owner.query("update subscriptions set limits = limits || '{\"voiceMinutes\": 100}' where subscriber_org_id in ($1,$2)", [ag.id, cu.id]);
+  await owner.query("update subscriptions set limits = limits || '{\"voiceMinutesPerMonth\": 100}' where subscriber_org_id in ($1,$2)", [ag.id, cu.id]);
   const agent = (await one("insert into ai_agents (org_id, name, type, draft) values ($1,$2,'voice_receptionist','{}') returning id", [cu.id, `Desk ${n}`])).id;
   const v = (await one("insert into agent_versions (agent_id, org_id, number, config) values ($1,$2,1,'{}') returning id", [agent, cu.id])).id;
   await owner.query("update ai_agents set status='published', published_version_id=$2 where id=$1", [agent, v]);
@@ -145,7 +145,7 @@ describe("browser calls", () => {
   });
   it("refuses a call when the plan's minutes are used up, the account is suspended or voice is off", async () => {
     const refused = async () => { const c = await browser(A); expect(await c.p.closed).toBe(1011); return (await ended(c.id)).end_reason; };
-    await owner.query("update subscriptions set limits = limits || '{\"voiceMinutes\": 0}' where subscriber_org_id = $1", [A.org]); expect(await refused()).toBe("voice_limit"); await owner.query("update subscriptions set limits = limits || '{\"voiceMinutes\": 100}' where subscriber_org_id = $1", [A.org]);
+    await owner.query("update subscriptions set limits = limits || '{\"voiceMinutesPerMonth\": 0}' where subscriber_org_id = $1", [A.org]); expect(await refused()).toBe("voice_limit"); await owner.query("update subscriptions set limits = limits || '{\"voiceMinutesPerMonth\": 100}' where subscriber_org_id = $1", [A.org]);
     const t = await ok("POST", `/agents/${A.agent}/voice/browser-call`, A.boss); await owner.query("update organizations set status='suspended' where id=$1", [A.org]);
     const p = await peer("/voice/browser"); p.ws.send(JSON.stringify({ type: "start", ticket: t.ticket })); expect(await p.closed).toBeGreaterThan(1000); expect(p.audio).toBe(0); await owner.query("update organizations set status='active' where id=$1", [A.org]);
     await ok("PUT", `/agents/${A.agent}/voice`, A.boss, { ...base, enabled: false }); expect((await call("POST", `/agents/${A.agent}/voice/browser-call`, A.boss)).body.error.code).toBe("voice_off"); await ok("PUT", `/agents/${A.agent}/voice`, A.boss, base);

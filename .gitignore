@@ -6,3 +6,5 @@ dist
 next-env.d.ts
 *.tsbuildinfo
 backups
+__pycache__
+.pytest_cache

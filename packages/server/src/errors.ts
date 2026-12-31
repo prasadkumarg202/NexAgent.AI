@@ -22,6 +22,7 @@ export function fromDb(e: any): ApiError | undefined {
     if (e.constraint?.startsWith("payments_")) return conflict("duplicate_payment", "A payment with this reference is already recorded.");
     if (e.constraint === "voice_numbers_live_key") return conflict("number_taken", "That phone number is already in use here.");
     if (e.constraint === "voice_consents_live_key") return conflict("consent_exists", "Consent for that number is already recorded. Withdraw it first to replace it.");
+    if (e.constraint === "ai_models_provider_id_model_key") return new ApiError(409, "duplicate", "That model is already in the list.", { model: "Already in the list." });
     return conflict("duplicate", "That already exists.");
   }
   if (e?.code === "42501") return forbidden();
