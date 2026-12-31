@@ -56,7 +56,7 @@ All of these are supported through one OpenAI-compatible adapter, so changing pr
 
 ## n8n
 
-n8n on Hostinger can run behind the scenes: our alerts, reports, CRM syncs and workflows that we build. Its [licence](https://docs.n8n.io/n8n-community-license/community-license/license-faq) doesn't allow white-labelling it or letting customers build workflows on it, even if it is hidden. The drag-and-drop builder in Phase 4 must therefore be our own. n8n calls our webhooks and API, and never reads the database.
+n8n on Hostinger can run behind the scenes: our alerts, reports, CRM syncs and workflows that we build. Its [licence](https://docs.n8n.io/n8n-community-license/community-license/license-faq) doesn't allow white-labelling it or letting customers build workflows on it, even if it is hidden. The workflow builder that customers use is therefore our own: see [WORKFLOWS.md](WORKFLOWS.md). n8n calls our webhooks and API, and never reads the database.
 
 ## Voice
 

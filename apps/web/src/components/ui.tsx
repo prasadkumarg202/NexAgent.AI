@@ -34,6 +34,10 @@ const TONES: Record<string, [string, string]> = {
   none: ["No plan", "bg-line text-soft"],
   voice_on: ["On", "bg-good-bg text-good"], voice_off: ["Off", "bg-line text-soft"], unpublished: ["Not published", "bg-warn-bg text-warn"],
   call_queued: ["Waiting", "bg-tint text-ink"], call_ringing: ["Ringing", "bg-tint text-ink"], call_in_progress: ["On the call", "bg-tint text-ink"], call_completed: ["Finished", "bg-good-bg text-good"], call_no_answer: ["No answer", "bg-line text-soft"], call_busy: ["Busy", "bg-line text-soft"], call_failed: ["Failed", "bg-bad-bg text-bad"], call_cancelled: ["Cancelled", "bg-line text-soft"],
+  booked: ["Booked", "bg-tint text-ink"], completed: ["Done", "bg-good-bg text-good"], no_show: ["Didn't come", "bg-warn-bg text-warn"], late: ["Late", "bg-bad-bg text-bad"],
+  run_queued: ["Starting", "bg-tint text-ink"], run_running: ["Running", "bg-tint text-ink"], run_waiting: ["Waiting", "bg-warn-bg text-warn"], run_completed: ["Finished", "bg-good-bg text-good"], run_failed: ["Failed", "bg-bad-bg text-bad"], run_cancelled: ["Stopped", "bg-line text-soft"],
+  ask_pending: ["Needs an answer", "bg-warn-bg text-warn"], ask_approved: ["Approved", "bg-good-bg text-good"], ask_refused: ["Refused", "bg-bad-bg text-bad"], ask_expired: ["Ran out of time", "bg-line text-soft"], ask_cancelled: ["Withdrawn", "bg-line text-soft"],
+  new: ["New lead", "bg-tint text-ink"], contacted: ["Contacted", "bg-tint text-ink"], qualified: ["Qualified", "bg-tint text-ink"], appointment: ["Appointment", "bg-tint text-ink"], converted: ["Converted", "bg-good-bg text-good"], lost: ["Lost", "bg-line text-soft"],
   live: ["Live", "bg-good-bg text-good"], chat_off: ["Not live", "bg-line text-soft"],
 };
 export const Status = ({ value }: { value: string }) => <span className={cn("inline-block rounded px-2 py-0.5 text-sm font-medium whitespace-nowrap", TONES[value]?.[1])}>{TONES[value]?.[0] ?? value}</span>;

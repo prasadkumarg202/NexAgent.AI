@@ -98,9 +98,9 @@ const inside: Record<string, (e: Env) => Promise<Done>> = {
   async handoff(e) { const c = await chatOf(e); await askForPerson(e.tx, c, "agent", fill(e.c.reason, e.vars) || "A workflow asked for a person."); return { output: {}, after: () => announce(c) }; },
   async notify(e) {
     if ((await e.tx.one("select count(*) n from workflow_steps where org_id = $1 and node_type = 'notify' and status = 'completed' and started_at > now() - interval '1 day'", [e.run.org_id]))!.n >= MAX_NOTICES) throw new ApiError(429, "too_many", `This account's workflows already sent ${MAX_NOTICES} team emails today.`);
-    const n = (await e.tx.one("select app.notify_team($1, $2, $3) n", [e.c.people, fill(e.c.subject, e.vars) || "Workflow", fill(e.c.text, e.vars).slice(0, 8000)]))!.n;
+    const subject = fill(e.c.subject, e.vars) || "Workflow", n = (await e.tx.one("select app.notify_team($1, $2, $3) n", [e.c.people, subject, fill(e.c.text, e.vars).slice(0, 8000)]))!.n;
     if (!n) throw new ApiError(422, "nobody", "None of the chosen people are on the team any more.");
-    return { output: { people: n } };
+    return { output: { people: n, subject } };
   },
   async "crm.save"(e) {
     const f = (k: string) => fill(e.c[k], e.vars).trim(), by: crm.By = { tx: e.tx, orgId: e.run.org_id, actor: "workflow", userId: null }, t = e.vars.trigger ?? {};

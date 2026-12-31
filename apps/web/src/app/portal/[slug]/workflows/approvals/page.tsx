@@ -1,0 +1,13 @@
+import { workflows } from "@agentops/server";
+import Link from "next/link";
+import { FormDialog } from "@/components/form";
+import { button, Empty, PageHead, Panel, Status } from "@/components/ui";
+import { fmtTime, load, workspace } from "@/lib/session";
+export default async function Page({ params }: PageProps<"/portal/[slug]/workflows/approvals">) {
+  const { slug } = await params, { org, perms } = await workspace(slug, "customer"), base = `/portal/${slug}/workflows`, list = await load((tx) => workflows.approvals(tx, org.id)), may = perms.has("approvals.decide");
+  const open = list.filter((a) => a.status === "pending"), done = list.filter((a) => a.status !== "pending"), run = (a: any) => <Link href={`${base}/runs/${a.run_id}`} className="underline underline-offset-2">{a.workflow}</Link>;
+  const answer = (a: any, yes: boolean) => <FormDialog label={yes ? "Approve" : "Refuse"} variant={yes ? "primary" : "danger"} title={`${yes ? "Approve" : "Refuse"}: ${a.title}`} note={yes ? "The workflow goes on at once." : "The workflow takes its other path, or ends."} spec={{ schema: "Decide", method: "POST", url: `/approvals/${a.id}`, submit: yes ? "Approve" : "Refuse", done: yes ? "Approved" : "Refused", fields: [{ name: "approve", label: "", type: "hidden", value: yes }, { name: "note", label: "Note", type: "textarea", optional: true }] }} />;
+  return <><PageHead title="Approvals" note="Workflows stop here until someone says yes."><Link href={base} className={button({ variant: "outline" })}>All workflows</Link></PageHead>
+    <Panel title="Needs an answer" className="mb-6">{open.length ? <ul className="divide-y divide-line">{open.map((a) => <li key={a.id} className="px-5 py-4"><p className="font-semibold">{a.title}</p>{a.details && <p className="mt-1 max-w-[70ch] break-words whitespace-pre-wrap">{a.details}</p>}<p className="num mt-1 text-sm text-soft">From {run(a)}, {fmtTime(a.created_at)}. Without an answer it counts as refused on {fmtTime(a.expires_at)}.</p>{may ? <div className="mt-3 flex gap-2">{answer(a, true)}{answer(a, false)}</div> : <p className="mt-2 text-sm text-soft">An administrator decides this.</p>}</li>)}</ul> : <Empty title="Nothing is waiting" />}</Panel>
+    {done.length > 0 && <Panel title="Decided">{<ul className="divide-y divide-line">{done.map((a) => <li key={a.id} className="flex flex-wrap items-start justify-between gap-2 px-5 py-3"><div className="min-w-0"><p className="font-medium">{a.title}</p><p className="num text-sm text-soft">{run(a)}{a.who && `, ${a.who}`}, {fmtTime(a.decided_at ?? a.expires_at)}</p>{a.note && <p className="text-sm">{a.note}</p>}</div><Status value={`ask_${a.status}`} /></li>)}</ul>}</Panel>}</>;
+}

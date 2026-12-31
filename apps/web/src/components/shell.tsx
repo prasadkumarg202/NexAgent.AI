@@ -1,11 +1,11 @@
 "use client";
-import { Activity, BookOpenText, Bot, Building2, ChevronsUpDown, Cpu, CreditCard, FileText, Globe, History, Inbox, Landmark, LayoutDashboard, LogOut, Menu, Palette, Phone, Receipt, UserRound, Users, X } from "lucide-react";
+import { Activity, BookOpenText, Bot, Building2, CalendarDays, ContactRound, ChevronsUpDown, Cpu, CreditCard, FileText, Globe, History, Inbox, KanbanSquare, Landmark, LayoutDashboard, LogOut, Menu, Palette, Phone, Receipt, UserRound, Users, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { cn } from "./ui";
-const ICONS = { dashboard: LayoutDashboard, accounts: Building2, plans: Receipt, team: Users, branding: Palette, billing: CreditCard, audit: History, inbox: Inbox, website: Globe, voice: Phone, usage: Activity, invoices: FileText, payments: Landmark, agents: Bot, knowledge: BookOpenText, models: Cpu };
+const ICONS = { dashboard: LayoutDashboard, accounts: Building2, plans: Receipt, team: Users, branding: Palette, billing: CreditCard, audit: History, inbox: Inbox, website: Globe, voice: Phone, usage: Activity, invoices: FileText, payments: Landmark, agents: Bot, knowledge: BookOpenText, models: Cpu, contacts: ContactRound, leads: KanbanSquare, appointments: CalendarDays, workflows: Workflow };
 export interface NavItem { href: string; label: string; icon: keyof typeof ICONS }
 
 export function Shell({ brand, logo, account, role, items, user, signOutTo, canSwitch, children }: { brand: string; logo: string | null; account?: string; role: string; items: NavItem[]; user: { name: string; email: string }; signOutTo: string; canSwitch: boolean; children: React.ReactNode }) {

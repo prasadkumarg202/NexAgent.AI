@@ -62,8 +62,8 @@ export async function contact(tx: Tx, id: string) {
   return {
     ...r, owner: owner?.full_name ?? null,
     leads: await tx.q("select l.id, l.title, l.stage, l.score, l.value_minor, l.currency, l.summary, l.lost_reason, l.source, l.owner_user_id, u.full_name owner, l.created_at, l.stage_changed_at from crm_leads l left join users u on u.id = l.owner_user_id where l.contact_id = $1 order by l.created_at desc limit 100", [id]),
-    appointments: await tx.q("select a.*, u.full_name assignee from crm_appointments a left join users u on u.id = a.assigned_to where a.contact_id = $1 order by a.starts_at desc limit 100", [id]),
-    reminders: await tx.q("select r.*, u.full_name assignee from crm_reminders r left join users u on u.id = r.assigned_to where r.contact_id = $1 order by r.done_at nulls first, r.due_at limit 100", [id]),
+    appointments: await tx.q("select a.*, a.starts_at < now() begun, u.full_name assignee from crm_appointments a left join users u on u.id = a.assigned_to where a.contact_id = $1 order by a.starts_at desc limit 100", [id]),
+    reminders: await tx.q("select r.*, r.done_at is null and r.due_at < now() late, u.full_name assignee from crm_reminders r left join users u on u.id = r.assigned_to where r.contact_id = $1 order by r.done_at nulls first, r.due_at limit 100", [id]),
     chats: await tx.q("select c.id, c.channel, c.status, c.last_message_at, c.last_message_preview from conversations c join crm_contact_visitors v on v.visitor_id = c.visitor_id where v.contact_id = $1 order by c.last_message_at desc limit 20", [id]),
     fields: await fields(tx, r.org_id), people: await people(tx, r.org_id),
   };

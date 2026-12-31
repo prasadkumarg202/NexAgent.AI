@@ -1,6 +1,6 @@
 "use client";
 import * as S from "@agentops/server/shared";
-import { useMutation } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { AlertDialog, Dialog } from "radix-ui";
 import { useId, useState } from "react";
@@ -12,8 +12,8 @@ import { Button, cn, inputClass, type ButtonVariant } from "./ui";
 
 /** Plain data, so a server page can describe a form without shipping functions. Dotted names nest. */
 export interface Field {
-  name: string; label: string; type?: "text" | "email" | "password" | "textarea" | "select" | "money" | "number" | "percent" | "color" | "date" | "tel" | "hidden" | "usd" | "checkbox";
-  value?: string | number | boolean | null; hint?: string; options?: [string, string][]; optional?: boolean; slugFrom?: string; autoComplete?: string; half?: boolean;
+  name: string; label: string; type?: "text" | "email" | "password" | "textarea" | "select" | "money" | "number" | "percent" | "color" | "date" | "tel" | "hidden" | "usd" | "checkbox" | "datetime" | "contact";
+  value?: string | number | boolean | null; hint?: string; options?: [string, string][]; optional?: boolean; slugFrom?: string; autoComplete?: string; half?: boolean; /** For type contact: whose contacts to search. */ orgId?: string;
 }
 export interface FormSpec { schema: keyof typeof S; method: string; url: string; fields: Field[]; submit: string; done?: string; /** Where to go afterwards. {slug} and {id} come from the reply. */ next?: string; /** A value from the reply that is shown once. */ reveal?: { from: string; label: string; note: string } }
 type Values = Record<string, string>;
@@ -30,6 +30,7 @@ function prepare(fields: Field[], v: Values) {
     if (f.type === "number") val = raw.trim() === "" ? null : Number(raw);
     if (f.type === "usd") val = raw.trim() === "" ? 0 : Math.round(Number(raw.replaceAll(",", "")) * 1e6);
     if (f.type === "checkbox") val = !!raw;
+    if (f.type === "hidden" && typeof f.value === "boolean") val = f.value;
     const path = f.name.split("."), last = path.pop()!;
     let o = out; for (const p of path) o = o[p] ??= {};
     o[last] = val;
@@ -80,8 +81,9 @@ export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () =
         <label htmlFor={id} className="mb-1 block text-sm font-medium">{f.label}{f.optional && <span className="font-normal text-soft"> (optional)</span>}</label>
         {f.type === "select" ? <select {...common} className={inputClass}>{f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           : f.type === "textarea" ? <textarea {...common} rows={3} className={inputClass} />
+          : f.type === "contact" ? <ContactPicker common={common} orgId={f.orgId!} label={f.label} />
           : f.type === "color" ? <ColorInput common={common} label={f.label} initial={shown(f)} onPick={(v) => setValue(k, v, { shouldDirty: true })} />
-          : <input {...common} className={cn(inputClass, ["money", "number", "usd"].includes(f.type!) && "num")} autoComplete={f.autoComplete ?? "off"} type={["email", "password", "date", "tel"].includes(f.type!) ? f.type : "text"} inputMode={f.type === "money" || f.type === "usd" || f.type === "percent" ? "decimal" : f.type === "number" ? "numeric" : undefined} />}
+          : <input {...common} className={cn(inputClass, ["money", "number", "usd"].includes(f.type!) && "num")} autoComplete={f.autoComplete ?? "off"} type={f.type === "datetime" ? "datetime-local" : ["email", "password", "date", "tel"].includes(f.type!) ? f.type : "text"} inputMode={f.type === "money" || f.type === "usd" || f.type === "percent" ? "decimal" : f.type === "number" ? "numeric" : undefined} />}
         {f.hint && <p id={id + "h"} className="mt-1 text-sm text-soft">{f.hint}</p>}
         {err && <p id={id + "e"} className="mt-1 text-sm text-bad">{err}</p>}
       </div>;
@@ -91,6 +93,14 @@ export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () =
       <Button type="submit" disabled={m.isPending} aria-busy={m.isPending}>{m.isPending ? "Working…" : spec.submit}</Button>
     </div>
   </form>;
+}
+/** Searches as you type, then a plain list to choose from. */
+function ContactPicker({ common, orgId, label }: { common: any; orgId: string; label: string }) {
+  const [q, setQ] = useState("");
+  const r = useQuery({ queryKey: ["contact-picker", orgId, q], queryFn: () => api<{ items: { id: string; name: string | null; email: string | null; phone: string | null }[] }>("GET", `/orgs/${orgId}/contacts?q=${encodeURIComponent(q)}`), placeholderData: keepPreviousData });
+  const list = r.data?.items ?? [];
+  return <div className="space-y-2"><input type="search" aria-label={`Search: ${label}`} placeholder="Search by name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} className={inputClass} />
+    <select {...common} className={inputClass}><option value="">{r.isPending ? "Loading…" : list.length ? "Choose a contact" : "Nobody found. Add them under Contacts first."}</option>{list.map((c) => <option key={c.id} value={c.id}>{[c.name, c.phone ?? c.email].filter(Boolean).join(", ")}</option>)}</select></div>;
 }
 function ColorInput({ common, label, initial, onPick }: { common: any; label: string; initial: string; onPick: (v: string) => void }) {
   const [c, setC] = useState(initial);
