@@ -10,6 +10,10 @@ const schema = z.object({
   /** 32 random bytes in base64. Encrypts AI keys and channel credentials. Losing it means entering them all again. */
   SECRETS_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes in base64"),
   REDIS_URL: z.string().min(1),
+  /** Our own speech service, for example http://speech:8000/v1. Without it, every voice agent needs a speech provider. */
+  SPEECH_URL: z.url().optional(),
+  /** Where browsers and phone companies open audio streams. Only for development: normally it is APP_URL. */
+  VOICE_URL: z.url().optional(),
   /** Set only when a proxy you control always overwrites this header. */
   CLIENT_IP_HEADER: z.string().default("x-forwarded-for"),
   SMTP_URL: z.string().optional(),

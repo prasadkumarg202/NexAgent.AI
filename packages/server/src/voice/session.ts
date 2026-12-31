@@ -138,7 +138,7 @@ export class CallSession {
   private run(work: (s: AbortSignal) => Promise<EndReason | void>) {
     const ac = (this.turn = new AbortController()), signal = AbortSignal.any([ac.signal, this.all.signal]);
     this.replying = (async () => {
-      let next: EndReason | void;
+      let next: EndReason | void = undefined;
       try { next = await work(signal); await Promise.race([this.player.drained(), aborted(signal)]); }
       catch (e) { if (!signal.aborted) { this.d.log("error", "turn failed", { error: (e as Error).message }); next = "speech_error"; } }
       this.thinking = false;

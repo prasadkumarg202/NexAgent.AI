@@ -1,0 +1,7 @@
+# 1.12.33 is the last tested version with Hindi speech. Version 2 dropped the pronunciation part that Hindi needs.
+sherpa-onnx==1.12.33
+onnxruntime>=1.20,<2
+numpy>=2,<3
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+python-multipart>=0.0.18,<1

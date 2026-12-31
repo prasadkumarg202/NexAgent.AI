@@ -218,23 +218,23 @@ create policy app_all on voice_connections for all to agentops_app using (org_id
 
 grant select, insert, update on voice_settings to agentops_app;
 create policy app_read on voice_settings for select to agentops_app using (org_id in (select app.org_ids('agents.read')));
-create policy app_insert on voice_settings for insert to agentops_app with check (org_id in (select app.org_ids('agents.write')));
-create policy app_update on voice_settings for update to agentops_app using (org_id in (select app.org_ids('agents.write')));
+create policy app_insert on voice_settings for insert to agentops_app with check (org_id in (select app.org_ids('channels.write')));
+create policy app_update on voice_settings for update to agentops_app using (org_id in (select app.org_ids('channels.write')));
 
 grant select (id, org_id, agent_id, e164, carrier, connection_id, created_at, updated_at, deleted_at), insert, update (agent_id, deleted_at, stream_secret_hash) on voice_numbers to agentops_app;
 create policy app_read on voice_numbers for select to agentops_app using (org_id in (select app.org_ids('agents.read')));
-create policy app_insert on voice_numbers for insert to agentops_app with check (org_id in (select app.org_ids('agents.write')));
-create policy app_update on voice_numbers for update to agentops_app using (org_id in (select app.org_ids('agents.write')));
+create policy app_insert on voice_numbers for insert to agentops_app with check (org_id in (select app.org_ids('channels.write')));
+create policy app_update on voice_numbers for update to agentops_app using (org_id in (select app.org_ids('channels.write')));
 
 grant select, insert, update (revoked_at) on voice_consents to agentops_app;
 create policy app_read on voice_consents for select to agentops_app using (org_id in (select app.org_ids('agents.read')));
-create policy app_insert on voice_consents for insert to agentops_app with check (org_id in (select app.org_ids('agents.write')) and recorded_by = app.user_id());
-create policy app_update on voice_consents for update to agentops_app using (org_id in (select app.org_ids('agents.write')));
+create policy app_insert on voice_consents for insert to agentops_app with check (org_id in (select app.org_ids('channels.write')) and recorded_by = app.user_id());
+create policy app_update on voice_consents for update to agentops_app using (org_id in (select app.org_ids('channels.write')));
 
 grant select (id, org_id, agent_id, number_id, consent_id, conversation_id, channel, direction, from_number, to_number, status, end_reason, outcome, started_at, ended_at, duration_seconds, turns, avg_reply_ms, created_by, created_at) on voice_calls to agentops_app;
 grant insert (id, org_id, agent_id, number_id, consent_id, channel, direction, to_number, status, ticket_hash, ticket_expires_at, created_by) on voice_calls to agentops_app;
 create policy app_read on voice_calls for select to agentops_app using (org_id in (select app.org_ids('agents.read')));
-create policy app_insert on voice_calls for insert to agentops_app with check (org_id in (select app.org_ids('agents.write')) and created_by = app.user_id() and conversation_id is null);
+create policy app_insert on voice_calls for insert to agentops_app with check (org_id in (select app.org_ids('channels.write')) and created_by = app.user_id() and conversation_id is null);
 
 grant select on voice_settings, voice_numbers to agentops_runtime;
 create policy runtime_read on voice_settings for select to agentops_runtime using (org_id = (select app.tenant_id()));

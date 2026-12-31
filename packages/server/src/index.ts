@@ -7,3 +7,4 @@ export { runAgent, streamAgent } from "./services/agent-runner";
 export type * from "./services/agent-runner";
 
 export * as chat from "./services/conversations"; export * as widget from "./services/widget"; export { closeEvents } from "./events";
+export * as voice from "./services/voice"
