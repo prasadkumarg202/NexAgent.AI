@@ -16,7 +16,11 @@
 | Backups checked by reading them back | ✅ |
 | Copies of backups kept off the server, and encrypted | Open. You set this up |
 | Two-step sign-in | Open. Recommended for Super Admins before real customers join |
-| AI key encryption, prompt-injection protection, tenant-safe retrieval | Phase 2 |
+| AI keys encrypted with AES-256-GCM and bound to their account. The app can save a key but not read one | ✅ |
+| Knowledge search limited to one customer by both the query and the database rules | ✅ |
+| Documents given to the AI as marked reference text, and agents can only talk, so a hostile document can't trigger an action. No defence stops every prompt injection | ✅ |
+| Web pages fetched only from public addresses, checked again on each redirect. Only the platform owner can enter an AI provider's address | ✅ |
+| Files opened in a separate process with memory and time limits, in a container with no database access | ✅ |
 | Website visitors hold a random token, stored as a hash, and the database limits them to their own chats | ✅ |
 | Only listed websites can show a chat, enforced by the browser through `frame-ancestors` | ✅ |
 | Visitor messages, files and new chats limited per visitor and per address | ✅ |
