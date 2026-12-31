@@ -7,7 +7,7 @@ import { PROVIDERS, type ProviderKind } from "../shared";
 import type * as S from "../shared";
 import type { User } from "./auth";
 import { checkProvider, ModelError } from "./llm";
-import { audit, need, type Ctx } from "./tenants";
+import { audit, inTx, need, type Ctx } from "./tenants";
 
 const hint = (k: string) => (k ? `…${k.slice(-4)}` : null);
 async function check(kind: ProviderKind, baseUrl: string, key: string, field: string) {
@@ -38,11 +38,12 @@ export async function create(user: User, ip: string, orgId: string, i: z.infer<t
   const baseUrl = preset.baseUrl ?? i.baseUrl;
   const available = await check(i.kind, baseUrl, i.key, "baseUrl");
   const models = i.kind === "ollama" ? available.filter((m) => !/embed/i.test(m)).slice(0, 30).map((m) => [m, m.slice(0, 120), 0, 0] as const) : preset.models.filter(([m]) => available.includes(m));
-  return asUser(user.id, async (tx) => {
+  return inTx(user, ip, async (c) => {
+    const { tx } = c;
     const p = await tx.one("insert into ai_providers (org_id, kind, name, base_url, key_encrypted, key_hint, shared) values ($1,$2,$3,$4,$5,$6,$7) returning id",
       [orgId, i.kind, i.name.length >= 2 ? i.name : preset.name, baseUrl, i.key ? encryptSecret(orgId, i.key) : null, hint(i.key), i.shared]);
     for (const [model, label, inp, out] of models) await tx.q("insert into ai_models (provider_id, org_id, model, label, input_usd_micros, output_usd_micros) values ($1,$2,$3,$4,$5,$6)", [p!.id, orgId, model, label, inp, out]);
-    await audit({ tx, user, ip }, orgId, "provider.created", ["ai_provider", p!.id], { kind: i.kind, shared: i.shared });
+    await audit(c, orgId, "provider.created", ["ai_provider", p!.id], { kind: i.kind, shared: i.shared });
     return { id: p!.id as string, models: models.length, available: available.slice(0, 500) };
   });
 }
@@ -51,10 +52,11 @@ export async function edit(user: User, ip: string, id: string, i: z.infer<typeof
   const p = await asUser(user.id, async (tx) => { const p = await one(tx, id); return { ...p, org: await need(tx, p.org_id, "providers.write") }; }) as any;
   if (i.shared && p.org.type === "customer") throw new ApiError(422, "invalid", "A customer's provider can't be shared.");
   if (i.key) { await limit("provider-check", user.id, 20, 3600); await check(p.kind, p.base_url, i.key, "key"); }
-  await asUser(user.id, async (tx) => {
+  await inTx(user, ip, async (c) => {
+    const { tx } = c;
     await tx.q("update ai_providers set enabled = coalesce($2, enabled), shared = coalesce($3, shared) where id = $1", [id, i.enabled ?? null, i.shared ?? null]);
     if (i.key) await tx.q("update ai_providers set key_encrypted = $2, key_hint = $3 where id = $1", [id, encryptSecret(p.org_id, i.key), hint(i.key)]);
-    await audit({ tx, user, ip }, p.org_id, "provider.updated", ["ai_provider", id], { enabled: i.enabled, shared: i.shared, keyChanged: !!i.key });
+    await audit(c, p.org_id, "provider.updated", ["ai_provider", id], { enabled: i.enabled, shared: i.shared, keyChanged: !!i.key });
   });
 }
 export async function remove(c: Ctx, id: string) {

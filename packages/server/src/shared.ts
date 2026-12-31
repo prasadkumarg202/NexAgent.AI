@@ -1,6 +1,7 @@
 // Validation and types used by both the API and the browser. No server imports here.
 import { z } from "zod";
 export * from "./shared-chat";
+export * from "./shared-voice";
 
 export * from "./agents";
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.").max(254));

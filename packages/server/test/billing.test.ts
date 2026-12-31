@@ -286,7 +286,7 @@ describe("custom domains", () => {
     for (const bad of ["localhost", "10.0.0.1", "a b.com", "x.localhost"]) expect((await call("POST", `/orgs/${a.id}/domains`, { as: a.admin, body: { hostname: bad, kind: "chat" } })).status, bad).toBe(422);
     // Traefik's list needs the shared token.
     expect((await call("GET", "/proxy/traefik")).status).toBe(404);
-    const t = await ok("GET", "/proxy/traefik", { headers: { "x-config-token": process.env.DOMAIN_CONFIG_TOKEN! } }); expect(Object.values(t.http.routers).map((r: any) => r.rule)).toEqual([`Host(\`${h}\`)`]);
+    const t = await ok("GET", "/proxy/traefik", { headers: { "x-config-token": process.env.DOMAIN_CONFIG_TOKEN! } }); expect(Object.values(t.http.routers).map((r: any) => r.rule)).toEqual([`Host(\`${h}\`)`, `Host(\`${h}\`) && PathPrefix(\`/voice/\`)`]);
     // Records removed: kept for three days in case it's a mistake, then dropped.
     delete dns.txt[rec[0].name]; const stale = () => owner.query("update custom_domains set checked_at = now() - interval '2 hours', failing_since = failing_since - interval '4 days'");
     await stale(); expect(await checkDomains(worker, site)).toMatchObject({ failed: 0 }); expect((await call("GET", `/proxy/allowed?domain=${h}`)).status).toBe(200);

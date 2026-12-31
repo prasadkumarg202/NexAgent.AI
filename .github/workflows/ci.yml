@@ -25,3 +25,9 @@ jobs:
       - run: pnpm -s openapi
       - run: git diff --exit-code docs/openapi.json || (echo "Run pnpm openapi and commit the result" && exit 1)
       - run: docker build -f infra/Dockerfile --target web . && docker build -f infra/Dockerfile --target services . && docker build -t nexagent-ai services/ai && services/ai/tests/smoke.sh nexagent-ai
+  speech:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nexagent-speech services/speech && services/speech/tests/smoke.sh nexagent-speech
