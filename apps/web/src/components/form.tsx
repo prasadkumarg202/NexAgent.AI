@@ -12,13 +12,14 @@ import { Button, cn, inputClass, type ButtonVariant } from "./ui";
 
 /** Plain data, so a server page can describe a form without shipping functions. Dotted names nest. */
 export interface Field {
-  name: string; label: string; type?: "text" | "email" | "password" | "textarea" | "select" | "money" | "number" | "percent" | "color" | "date" | "tel" | "hidden";
-  value?: string | number | null; hint?: string; options?: [string, string][]; optional?: boolean; slugFrom?: string; autoComplete?: string; half?: boolean;
+  name: string; label: string; type?: "text" | "email" | "password" | "textarea" | "select" | "money" | "number" | "percent" | "color" | "date" | "tel" | "hidden" | "usd" | "checkbox";
+  value?: string | number | boolean | null; hint?: string; options?: [string, string][]; optional?: boolean; slugFrom?: string; autoComplete?: string; half?: boolean;
 }
 export interface FormSpec { schema: keyof typeof S; method: string; url: string; fields: Field[]; submit: string; done?: string; /** Where to go afterwards. {slug} and {id} come from the reply. */ next?: string; /** A value from the reply that is shown once. */ reveal?: { from: string; label: string; note: string } }
 type Values = Record<string, string>;
 const key = (n: string) => n.replaceAll(".", "__");
-const shown = (f: Field) => (f.value == null ? "" : f.type === "money" || f.type === "percent" ? String(Number(f.value) / 100) : String(f.value));
+const shown = (f: Field) => (f.value == null ? "" : f.type === "money" || f.type === "percent" ? String(Number(f.value) / 100) : f.type === "usd" ? String(Number(f.value) / 1e6) : String(f.value));
+const start = (f: Field) => (f.type === "checkbox" ? !!f.value : shown(f)) as string;
 
 function prepare(fields: Field[], v: Values) {
   const out: Record<string, any> = {};
@@ -27,6 +28,8 @@ function prepare(fields: Field[], v: Values) {
     let val: unknown = raw;
     if (f.type === "money" || f.type === "percent") val = raw.trim() === "" ? null : Math.round(Number(raw.replaceAll(",", "")) * 100);
     if (f.type === "number") val = raw.trim() === "" ? null : Number(raw);
+    if (f.type === "usd") val = raw.trim() === "" ? 0 : Math.round(Number(raw.replaceAll(",", "")) * 1e6);
+    if (f.type === "checkbox") val = !!raw;
     const path = f.name.split("."), last = path.pop()!;
     let o = out; for (const p of path) o = o[p] ??= {};
     o[last] = val;
@@ -38,7 +41,7 @@ export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () =
   const router = useRouter(), uid = useId();
   const [shownOnce, setShownOnce] = useState<string | null>(null);
   const { register, handleSubmit, setError, setValue, getFieldState, formState: { errors, dirtyFields } } = useForm<Values>({
-    defaultValues: Object.fromEntries(spec.fields.map((f) => [key(f.name), shown(f)])),
+    defaultValues: Object.fromEntries(spec.fields.map((f) => [key(f.name), start(f)])),
     resolver: (values) => {
       const r = (S[spec.schema] as unknown as ZodType).safeParse(prepare(spec.fields, values));
       if (r.success) return { values, errors: {} };
@@ -72,12 +75,13 @@ export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () =
       if (f.type === "hidden") return <input key={k} type="hidden" {...register(k)} />;
       const reg = register(k, { onChange: (e) => { for (const s of spec.fields) if (s.slugFrom === f.name && !dirtyFields[key(s.name)] && !getFieldState(key(s.name)).isDirty) setValue(key(s.name), S.slugify(e.target.value), { shouldValidate: !!errors[key(s.name)] }); } });
       const common = { id, "aria-invalid": !!err || undefined, "aria-describedby": desc, ...reg };
+      if (f.type === "checkbox") return <div key={k} className="col-span-2"><label className="flex min-h-10 items-center gap-2.5 text-sm font-medium"><input type="checkbox" {...common} className="size-4.5 accent-(--brand)" />{f.label}</label>{f.hint && <p id={id + "h"} className="text-sm text-soft">{f.hint}</p>}</div>;
       return <div key={k} className={cn("col-span-2", f.half && "sm:col-span-1")}>
         <label htmlFor={id} className="mb-1 block text-sm font-medium">{f.label}{f.optional && <span className="font-normal text-soft"> (optional)</span>}</label>
         {f.type === "select" ? <select {...common} className={inputClass}>{f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           : f.type === "textarea" ? <textarea {...common} rows={3} className={inputClass} />
           : f.type === "color" ? <ColorInput common={common} label={f.label} initial={shown(f)} onPick={(v) => setValue(k, v, { shouldDirty: true })} />
-          : <input {...common} className={cn(inputClass, (f.type === "money" || f.type === "number") && "num")} autoComplete={f.autoComplete ?? "off"} type={["email", "password", "date", "tel"].includes(f.type!) ? f.type : "text"} inputMode={f.type === "money" || f.type === "percent" ? "decimal" : f.type === "number" ? "numeric" : undefined} />}
+          : <input {...common} className={cn(inputClass, ["money", "number", "usd"].includes(f.type!) && "num")} autoComplete={f.autoComplete ?? "off"} type={["email", "password", "date", "tel"].includes(f.type!) ? f.type : "text"} inputMode={f.type === "money" || f.type === "usd" || f.type === "percent" ? "decimal" : f.type === "number" ? "numeric" : undefined} />}
         {f.hint && <p id={id + "h"} className="mt-1 text-sm text-soft">{f.hint}</p>}
         {err && <p id={id + "e"} className="mt-1 text-sm text-bad">{err}</p>}
       </div>;
@@ -103,15 +107,21 @@ export function FormDialog({ label, title, note, spec, variant }: { label: strin
       <div className="mt-5"><Form spec={spec} onDone={() => setOpen(false)} onCancel={() => setOpen(false)} /></div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>;
 }
-export function Confirm({ label, title, note, method, url, body, done, variant = "danger" }: { label: string; title: string; note: string; method: string; url: string; body?: unknown; done: string; variant?: ButtonVariant }) {
+export function Confirm({ label, title, note, method, url, body, done, next, variant = "danger" }: { next?: string; label: string; title: string; note: string; method: string; url: string; body?: unknown; done: string; variant?: ButtonVariant }) {
   const router = useRouter(), [open, setOpen] = useState(false);
-  const m = useMutation({ mutationFn: () => api(method, url, body), onSuccess: () => { toast.success(done); setOpen(false); router.refresh(); } });
+  const m = useMutation({ mutationFn: () => api(method, url, body), onSuccess: () => { toast.success(done); setOpen(false); if (next) router.push(next); router.refresh(); } });
   return <AlertDialog.Root open={open} onOpenChange={(o) => { setOpen(o); m.reset(); }}><AlertDialog.Trigger asChild><Button variant={variant}>{label}</Button></AlertDialog.Trigger>
     <AlertDialog.Portal><AlertDialog.Overlay className={overlay} /><AlertDialog.Content className={box}>
       <AlertDialog.Title className="text-lg font-semibold">{title}</AlertDialog.Title><AlertDialog.Description className="mt-1 text-soft">{note}</AlertDialog.Description>
       {m.error && <p role="alert" className="mt-4 rounded-md bg-bad-bg px-3 py-2 text-sm text-bad">{m.error.message}</p>}
       <div className="mt-6 flex justify-end gap-2"><AlertDialog.Cancel asChild><Button variant="quiet">Go back</Button></AlertDialog.Cancel><Button variant={variant} disabled={m.isPending} onClick={() => m.mutate()}>{label}</Button></div>
     </AlertDialog.Content></AlertDialog.Portal></AlertDialog.Root>;
+}
+/** A change that is easy to undo, so it asks nothing. */
+export function Act({ label, method, url, body, done, variant = "outline", children }: { label: string; method: string; url: string; body?: unknown; done?: string; variant?: ButtonVariant; children?: React.ReactNode }) {
+  const router = useRouter();
+  const m = useMutation({ mutationFn: () => api(method, url, body), onSuccess: () => { if (done) toast.success(done); router.refresh(); }, onError: (e) => { toast.error(e.message); } });
+  return <Button variant={variant} disabled={m.isPending} aria-busy={m.isPending} aria-label={children ? label : undefined} onClick={() => m.mutate()}>{children ?? label}</Button>;
 }
 export function ImageUpload({ url, label, current }: { url: string; label: string; current: string | null }) {
   const router = useRouter(), id = useId();
