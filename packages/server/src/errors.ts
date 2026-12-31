@@ -1,0 +1,24 @@
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public fields?: Record<string, string>) { super(message); }
+}
+export const notFound = (what = "That record") => new ApiError(404, "not_found", `${what} was not found.`);
+export const forbidden = () => new ApiError(403, "forbidden", "You don't have permission to do that.");
+export const conflict = (code: string, message: string) => new ApiError(409, code, message);
+
+/** Turns database guards into messages a person can act on. */
+export function fromDb(e: any): ApiError | undefined {
+  if (e?.code === "P0001") {
+    if (e.message === "customer_limit") return conflict("customer_limit", "Your plan's customer limit is reached. Upgrade the plan to add more customers.");
+    if (e.message === "seat_limit") return conflict("seat_limit", "This account's plan has no free seats. Upgrade the plan or remove a team member.");
+    if (e.message === "no_subscription") return conflict("no_subscription", "This agency has no live subscription, so it can't add customers.");
+    if (e.message === "last_admin") return conflict("last_admin", "An account needs at least one admin. Make someone else an admin first.");
+  }
+  if (e?.code === "23505") {
+    if (e.constraint === "organizations_slug_key") return new ApiError(409, "slug_taken", "That web address is already used.", { slug: "Already used. Try another." });
+    if (e.constraint?.startsWith("payments_")) return conflict("duplicate_payment", "A payment with this reference is already recorded.");
+    return conflict("duplicate", "That already exists.");
+  }
+  if (e?.code === "42501") return forbidden();
+  if (e?.code === "23514") return new ApiError(422, "invalid", "That combination isn't allowed.");
+  return undefined;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "@agentops/worker", "private": true, "version": "0.1.0", "type": "module",
+  "scripts": { "typecheck": "tsc -p .", "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/main.mjs --external:pg --external:nodemailer", "start": "node dist/main.mjs" },
+  "dependencies": { "nodemailer": "^11.4.1", "pg": "^8.23.1" },
+  "devDependencies": { "@types/nodemailer": "*", "@types/pg": "^8", "esbuild": "^0.28.2" }
+}

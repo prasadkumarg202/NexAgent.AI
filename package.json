@@ -1,0 +1,18 @@
+{
+  "name": "agentops",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --filter @agentops/web dev",
+    "build": "pnpm --filter @agentops/web build && pnpm --filter @agentops/worker build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter @agentops/web lint",
+    "test": "scripts/with-test-services.sh pnpm --filter @agentops/server test",
+    "test:e2e": "scripts/with-test-services.sh node scripts/e2e.mjs",
+    "migrate": "tsx packages/server/src/cli/migrate.ts",
+    "create-admin": "tsx packages/server/src/cli/create-admin.ts",
+    "openapi": "tsx packages/server/src/cli/openapi.ts > docs/openapi.json"
+  },
+  "devDependencies": { "tsx": "^4.23.18", "typescript": "~5.9.0", "@types/node": "^22", "playwright": "1.66.1" }
+}
