@@ -136,11 +136,11 @@ How it works, and how to call it from other systems: [WORKFLOWS.md](WORKFLOWS.md
 | Contacts added from chats, and optional AI notes | ✅ | API, with a stand-in AI model |
 | Visual builder with branches, repeats, waits, retries and error paths | ✅ | API, Browser |
 | Starts: message, quiet chat, ended call, lead, stage change, appointment, schedule, webhook | ✅ | API. Lead and webhook also in Browser. WhatsApp and email start working with those channels |
-| Steps: AI, knowledge search, reply, pass to a person, tell the team, save and update leads, book, follow up, approval, call another system | ✅ | API. Some in Browser |
+| Steps: AI, knowledge search, reply, WhatsApp template, email from the customer's mailbox, pass to a person, tell the team, save and update leads, book, follow up, approval, call another system | ✅ | API. Some in Browser |
 | Versions, tests without side effects, run history, stop, run again | ✅ | API, Browser. Copying a version back, stop and run again by API only |
 | One customer can't reach another's contacts, workflows or runs | ✅ | API |
 
-Not built: WhatsApp templates and first messages to a new person as workflow steps, agents that book or change records by themselves during a chat, Google and Outlook calendars, a public booking page, and sending an email to a contact.
+Not built: agents that book or change records by themselves during a chat, Google and Outlook calendars, and a public booking page.
 
 ## Next phases
 

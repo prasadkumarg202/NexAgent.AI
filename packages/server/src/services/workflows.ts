@@ -33,14 +33,28 @@ async function reach(tx: Tx, id: string, perm: "workflows.read" | "workflows.wri
   if (lock) return (await tx.one("select id, org_id, name, status, draft, published_version_id, trigger_type, trigger_config, next_run_at from workflows where id = $1 and deleted_at is null for update", [id])) ?? (() => { throw notFound("That workflow"); })();
   return w;
 }
+/** Mailboxes and approved templates that a workflow can write with. */
+async function senders(tx: Tx, orgId: string) {
+  return {
+    mailboxes: await tx.q<{ id: string; name: string }>("select id, name || ', ' || address name from channel_connections where org_id = $1 and kind = 'email' and enabled and deleted_at is null order by name", [orgId]),
+    templates: await tx.q<{ id: string; name: string; body: string; variables: string[] }>(`select t.id, t.name || ' (' || t.language || '), from ' || k.name name, t.body, t.variables from whatsapp_templates t join channel_connections k on k.id = t.connection_id
+      where t.org_id = $1 and t.status = 'APPROVED' and t.unsupported is null and k.enabled and k.deleted_at is null order by t.name, t.language`, [orgId]),
+  };
+}
 /** Everything named in the drawing must belong to this customer. */
 async function checkOwners(tx: Tx, orgId: string, g: Graph): Promise<Problem[]> {
   const out: Problem[] = [], team = new Set((await crmPeople(tx, orgId)).map((p) => p.id)), bases = new Set((await tx.q("select id from knowledge_bases where org_id = $1", [orgId])).map((b) => b.id)), models = new Set((await tx.q("select model_id from app.usable_models($1)", [orgId])).map((m) => m.model_id));
+  const from = await senders(tx, orgId);
   for (const n of g.nodes) {
     const add = (field: string, message: string) => out.push({ node: n.id, field, message: `${n.name || n.type}: ${message}` }), c = n.config;
     for (const k of ["ownerId", "personId"]) if (c[k] && !team.has(String(c[k]))) add(k, "the chosen person isn't on the team any more.");
     if (Array.isArray(c.people) && c.people.some((p) => !team.has(String(p)))) add("people", "someone chosen isn't on the team any more.");
     if (Array.isArray(c.bases) && c.bases.some((b) => !bases.has(String(b)))) add("bases", "some chosen knowledge doesn't exist any more.");
+    if (c.mailboxId && !from.mailboxes.some((m) => m.id === c.mailboxId)) add("mailboxId", "the chosen mailbox is off or was removed.");
+    if (n.type === "send.whatsapp" && c.templateId) {
+      const t = from.templates.find((x) => x.id === c.templateId), given = new Map((Array.isArray(c.blanks) ? c.blanks : []).map((b: any) => [b.name, b.value]));
+      if (!t) add("templateId", "the chosen template isn't approved, or was removed."); else if (t.variables.some((v) => !String(given.get(v) ?? "").trim())) add("blanks", "fill in every blank in the template.");
+    }
     if (c.modelId && !models.has(String(c.modelId))) add("modelId", "the chosen AI model isn't available any more.");
   }
   return out;
@@ -58,7 +72,7 @@ export async function get(tx: Tx, id: string) {
   const live = w.published_version_id ? (await tx.one("select graph from workflow_versions where id = $1", [w.published_version_id]))?.graph as Graph : null;
   const { draft, trigger_config: _c, ...rest } = w;
   return { ...(rest as Row), graph: hide(draft), changed: JSON.stringify(live) !== JSON.stringify(draft), problems: [...checkGraph(draft), ...await checkOwners(tx, w.org_id, draft)], versions, people: await crmPeople(tx, w.org_id),
-    bases: await tx.q("select id, name from knowledge_bases where org_id = $1 order by name", [w.org_id]), models: (await tx.q("select model_id id, label, provider_name from app.usable_models($1)", [w.org_id])).map((m) => ({ id: m.id, name: `${m.label}, ${m.provider_name}` })) };
+    ...await senders(tx, w.org_id), bases: await tx.q("select id, name from knowledge_bases where org_id = $1 order by name", [w.org_id]), models: (await tx.q("select model_id id, label, provider_name from app.usable_models($1)", [w.org_id])).map((m) => ({ id: m.id, name: `${m.label}, ${m.provider_name}` })) };
 }
 export async function create(c: Ctx, orgId: string, i: z.infer<typeof S.NewWorkflow>) {
   await need(c.tx, orgId, "workflows.write", "customer");

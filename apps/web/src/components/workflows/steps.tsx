@@ -2,7 +2,7 @@ import { LEAD_SOURCES, spec, STAGES } from "@agentops/server/shared";
 import { Status } from "../ui";
 import { iconOf } from "./looks";
 export interface Step { position: number; node_id: string; node_type: string; name: string | null; status: string; attempts: number; output: Record<string, unknown> | null; error: string | null }
-const WORDS: Record<string, string> = { text: "Text", would: "It would use", sent: "Sent", why: "Why not", people: "People told", subject: "Subject", result: "Result", count: "Items", until: "Waits until", decision: "Decision", note: "Note", status: "Status", body: "Answer", found: "Passages found", isNew: "New contact", changed: "Changed", startsAt: "Starts" };
+const WORDS: Record<string, string> = { to: "To", text: "Text", would: "It would use", sent: "Sent", why: "Why not", people: "People told", subject: "Subject", result: "Result", count: "Items", until: "Waits until", decision: "Decision", note: "Note", status: "Status", body: "Answer", found: "Passages found", isNew: "New contact", changed: "Changed", startsAt: "Starts" };
 const show = (v: unknown): string => (typeof v === "boolean" ? (v ? "Yes" : "No") : typeof v === "string" ? (/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(v)) : v) : typeof v === "number" ? String(v) : JSON.stringify(v, null, 2));
 const CHANNEL: Record<string, string> = { widget: "Website chat", whatsapp: "WhatsApp", email: "Email", voice: "Phone call" };
 const HIDE = /^(test|leadId|contactId|conversationId|messageId|appointmentId|callId)$/;

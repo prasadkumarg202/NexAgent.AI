@@ -8628,6 +8628,8 @@
                                 "reply",
                                 "handoff",
                                 "notify",
+                                "send.whatsapp",
+                                "send.email",
                                 "crm.save",
                                 "crm.update",
                                 "crm.appointment",

@@ -286,6 +286,27 @@ describe("workflows and isolation", () => {
     expect(letters.map((l) => l.raw).join()).toContain("Thanks Uma, we got: Any news?");
     await ok("DELETE", `/workflows/${id}`, { as: A.boss });
   });
+  it("lets a workflow write first, with a WhatsApp template and by email", async () => {
+    const node = (id: string, type: NodeType, y: number, config: object = {}) => ({ id, type, x: 0, y, config: { ...defaults(type), ...config } }), template = (s: Side) => one("insert into whatsapp_templates (org_id, connection_id, meta_id, name, language, category, status, body, variables) values ($1,$2,'77','wf_hello','en','UTILITY','APPROVED','Hello {{1}}, about {{2}}.','{1,2}') returning id", [s.org, s.wa]).then((r) => r.id as string);
+    const mine = await template(A), theirs = await template(B), { id } = await ok("POST", `/orgs/${A.org}/workflows`, { as: A.boss, body: { name: "Welcome" } }), blanks = (b: string) => [{ name: "1", value: "{{contact.name}}" }, { name: "2", value: b }];
+    const draw = (wa: object, mail: object) => ok("PATCH", `/workflows/${id}`, { as: A.boss, body: { graph: { nodes: [node("s", "start.lead", 0), node("w", "send.whatsapp", 150, wa), node("m", "send.email", 300, { subject: "About {{lead.title}}", text: "Hi {{contact.name}}", ...mail })], edges: [{ from: "s", port: "next", to: "w" }, { from: "w", port: "next", to: "m" }, { from: "w", port: "failed", to: "m" }] } } }), publish = () => call("POST", `/workflows/${id}/publish`, { as: A.boss });
+    const w = await ok("GET", `/workflows/${id}`, { as: A.boss }); expect(w.mailboxes.map((m: any) => m.id)).toEqual([A.mailbox]); expect(w.templates.map((t: any) => t.id)).toContain(mine); expect(w.templates.map((t: any) => t.id)).not.toContain(theirs);
+    // Another customer's template or mailbox, and an empty blank, stop it from going live.
+    for (const [wa, mail, why] of [[{ templateId: theirs, blanks: blanks("x") }, { mailboxId: A.mailbox }, "isn't approved"], [{ templateId: mine, blanks: blanks("") }, { mailboxId: A.mailbox }, "every blank"], [{ templateId: mine, blanks: blanks("x") }, { mailboxId: B.mailbox }, "mailbox is off"]] as [object, object, string][]) { await draw(wa, mail); expect((await publish()).body.error.message).toContain(why); }
+    await draw({ templateId: mine, blanks: blanks("{{lead.title}}") }, { mailboxId: A.mailbox }); graph.calls.length = 0; letters.length = 0;
+    const flow = async () => { for (let i = 0; i < 20; i++) { const busy = new Set<Promise<void>>(), n = await startRuns(work), m = await moveRuns(work, busy); await Promise.all(busy); if (!n && !m) return; } throw new Error("never settled"); }, steps = () => rows("select node_id, status, error from workflow_steps where run_id = (select id from workflow_runs where workflow_id=$1 order by created_at desc limit 1) order by position", [id]);
+    const before = (await one("select count(*)::int n from messages")).n; await ok("POST", `/workflows/${id}/test`, { as: A.boss, body: { data: {} } }); await flow(); await jobs.sendQueued(work); expect((await one("select count(*)::int n from messages")).n).toBe(before); expect(sent()).toHaveLength(0);
+    expect((await publish()).status).toBe(200);
+    const n = from(), c = await ok("POST", `/orgs/${A.org}/contacts`, { as: A.boss, body: { name: "Lata", phone: "+" + n, email: "Lata@Buyer.test" } }), lead = () => ok("POST", `/orgs/${A.org}/leads`, { as: A.boss, body: { contactId: c.id, title: "a new roof" } });
+    await lead(); await flow(); await jobs.sendQueued(work); await jobs.sendQueued(work);
+    expect(sent().map((m) => [m.to, m.type, m.template.name, m.template.components[0].parameters.map((p: any) => p.text)])).toEqual([[n, "template", "wf_hello", ["Lata", "a new roof"]]]);
+    expect(letters.map((l) => l.to)).toEqual([["lata@buyer.test"]]); expect(letters[0]!.raw).toContain("Subject: About a new roof"); expect(await said((await chatOf("+" + n)).id)).toEqual(["agent:Hello Lata, about a new roof."]);
+    expect((await ok("GET", `/contacts/${c.id}`, { as: A.boss })).chats.map((h: any) => h.channel).sort()).toEqual(["email", "whatsapp"]);
+    // Someone who wrote STOP gets no template, and the workflow takes its other path.
+    await says(A, n, "STOP"); graph.calls.length = 0; await lead(); await flow(); await jobs.sendQueued(work); expect(sent()).toHaveLength(0);
+    expect(await steps()).toMatchObject([{ node_id: "s" }, { node_id: "w", status: "failed", error: expect.stringContaining("STOP") }, { node_id: "m", status: "completed" }]);
+    await ok("DELETE", `/workflows/${id}`, { as: A.boss });
+  });
   it("keeps every table and route to its own customer", async () => {
     const id = (await one("select id from users where email='boss@chb.test'")).id, tables = ["channel_connections", "whatsapp_accounts", "whatsapp_templates", "channel_contacts", "channel_optouts", "channel_messages", "reply_drafts", "email_accounts", "message_triage", "support_tickets"];
     for (const t of tables) { const q = `select distinct org_id from ${t}`; expect((await asUser(id, (tx) => tx.q(q))).filter((r) => r.org_id !== B.org), t).toEqual([]); if (["whatsapp_accounts", "email_accounts"].includes(t)) expect(await code(asTenant(B.org, (tx) => tx.q(q).then((r) => r.filter((x) => x.org_id !== B.org)))), t).toSatisfy((x) => x === 0 || x === "42501"); else expect((await asTenant(B.org, (tx) => tx.q(q))).filter((r) => r.org_id !== B.org), t).toEqual([]); expect(await asPublic((tx) => tx.q(q)), t).toEqual([]); }

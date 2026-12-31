@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { givesOf, NODES, spec, STAGES, type GraphNode, type NodeType } from "@agentops/server/shared";
-import { Bell, BookOpenText, CalendarPlus, CirclePlay, ClipboardCheck, Clock, Globe, MessageSquareReply, Repeat, Sparkles, Split, UserRoundPen, UserRoundPlus, Users, type LucideIcon } from "lucide-react";
-const ICON: Partial<Record<NodeType, LucideIcon>> = { ai: Sparkles, search: BookOpenText, reply: MessageSquareReply, handoff: Users, notify: Bell, "crm.save": UserRoundPlus, "crm.update": UserRoundPen, "crm.appointment": CalendarPlus, "crm.reminder": Bell, if: Split, wait: Clock, each: Repeat, approval: ClipboardCheck, http: Globe };
+import { Bell, BookOpenText, CalendarPlus, CirclePlay, ClipboardCheck, Clock, Globe, Mail, MessageSquareReply, Repeat, Send, Sparkles, Split, UserRoundPen, UserRoundPlus, Users, type LucideIcon } from "lucide-react";
+const ICON: Partial<Record<NodeType, LucideIcon>> = { ai: Sparkles, search: BookOpenText, reply: MessageSquareReply, "send.whatsapp": Send, "send.email": Mail, handoff: Users, notify: Bell, "crm.save": UserRoundPlus, "crm.update": UserRoundPen, "crm.appointment": CalendarPlus, "crm.reminder": Bell, if: Split, wait: Clock, each: Repeat, approval: ClipboardCheck, http: Globe };
 export const iconOf = (t: string) => ICON[t as NodeType] ?? CirclePlay;
 export const StepIcon = ({ type }: { type: string }) => createElement(iconOf(type), { "aria-hidden": true, className: "size-4 shrink-0 text-soft" });
 export const TYPES = Object.keys(NODES) as NodeType[];
@@ -15,7 +15,7 @@ export function gist(n: { type: string; config: Record<string, any> }): string {
     case "wait": return c.mode === "before" ? `Until ${c.amount} ${c.unit} before ${c.date}` : `${c.amount} ${c.unit}`;
     case "crm.update": return c.stage ? `Move to ${STAGES[c.stage as keyof typeof STAGES]}` : c.note || c.tag || "";
     case "http": { try { return `${c.method} ${new URL(c.url).host}`; } catch { return ""; } }
-    default: { const first = s.fields[0]; return first?.options ? pick(first.key) : String(c[["prompt", "question", "subject", "title", "text", "reason", "list"].find((k) => c[k]) ?? ""] ?? ""); }
+    default: { const first = s.fields[0]; return first?.options ? pick(first.key) : String(c[["prompt", "question", "subject", "title", "text", "reason", "list", "to"].find((k) => c[k]) ?? ""] ?? ""); }
   }
 }
 export interface Value { path: string; label: string }

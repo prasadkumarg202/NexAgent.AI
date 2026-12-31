@@ -37,6 +37,15 @@ curl -X POST "https://your-address/api/v1/hooks/TOKEN" \
 
 For signed calls, send `X-Timestamp` with the time in seconds, and `X-Signature` with `sha256=` and the hex HMAC-SHA256 of `timestamp.body`, made with the signing key. A signature is accepted for five minutes and counts once.
 
+## Writing to someone first
+
+"Send a WhatsApp template" and "Send an email" write to people who may have no chat yet. "Reply in the chat" is for answering.
+
+- WhatsApp needs a template that Meta has approved, made under "WhatsApp and email". Meta charges the customer for each one. People must have agreed to be written to, and someone who wrote STOP gets nothing: the step fails and takes its "If it fails" path.
+- Email goes out from the customer's own connected mailbox, and answers arrive in the inbox.
+- The message is queued together with the step, so a retry can't send it twice. "Finished" means queued. The inbox shows whether it was delivered.
+- One account's workflows can write to 500 people a day this way.
+
 ## Calling another system
 
 "Call another system" sends HTTPS requests to public addresses only, so an n8n that it calls needs a public address. Every request carries an `Idempotency-Key`. Retries are off by default. Turn them on only if the other system can take the same request twice.

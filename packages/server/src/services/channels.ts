@@ -181,7 +181,7 @@ export async function receiveWebhook(id: string, signature: string | null, body:
 }
 
 // ---- writing with a template
-async function templateText(tx: Tx, connectionId: string, templateId: string, params: string[]) {
+export async function templateText(tx: Tx, connectionId: string, templateId: string, params: string[]) {
   const t = await tx.one("select body, variables from whatsapp_templates where id = $1 and connection_id = $2", [templateId, connectionId]);
   if (!t) throw notFound("That template");
   if (t.variables.length !== params.length) throw new ApiError(422, "invalid", "Fill in every blank in the template.");

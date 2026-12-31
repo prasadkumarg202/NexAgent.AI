@@ -4,8 +4,8 @@ import { STAGES } from "./shared-crm";
 
 export interface NodeField {
   key: string; label: string; hint?: string; optional?: boolean;
-  /** template: one line that may hold {{values}}. long: several lines. pairs: rows of a name and a value. rules: conditions. secret: stored encrypted and never shown again. */
-  kind: "template" | "long" | "select" | "number" | "check" | "time" | "people" | "person" | "bases" | "model" | "pairs" | "rules" | "url" | "secret" | "zone";
+  /** blanks: one value for each blank in the chosen WhatsApp template. template: one line that may hold {{values}}. long: several lines. pairs: rows of a name and a value. rules: conditions. secret: stored encrypted and never shown again. */
+  kind: "template" | "long" | "select" | "number" | "check" | "time" | "people" | "person" | "bases" | "model" | "pairs" | "rules" | "url" | "secret" | "zone" | "template_id" | "mailbox" | "blanks";
   options?: [string, string][]; min?: number; max?: number; maxLength?: number; start?: unknown;
   /** Shown and checked only when another setting has one of these values. */
   when?: [string, string[]];
@@ -58,6 +58,11 @@ export const NODES = {
   handoff: { label: "Pass to a person", group: "Talk", about: "Puts the chat in the queue for your team.", ports: next, gives: [], fields: [{ key: "reason", label: "Reason for your team", kind: "template", optional: true }] },
   notify: { label: "Tell the team", group: "Talk", about: "Emails people on your team.", ports: next, gives: [["people", "How many were told"]],
     fields: [{ key: "people", label: "Who", kind: "people", start: [] }, { key: "subject", label: "Subject", kind: "template" }, { key: "text", label: "Message", kind: "long", maxLength: 4000 }] },
+
+  "send.whatsapp": { label: "Send a WhatsApp template", group: "Talk", about: "Writes to someone first, or after 24 hours of silence. Meta charges you for each one. Only write to people who agreed to it.", ports: next, gives: [["sent", "Whether it was sent"]],
+    fields: [{ key: "to", label: "Phone number", kind: "template", start: "{{contact.phone}}" }, { key: "templateId", label: "Template", kind: "template_id", start: "", hint: "Templates that Meta has approved. Add them under WhatsApp and email." }, { key: "blanks", label: "Blanks in the template", kind: "blanks", optional: true, start: [] }] },
+  "send.email": { label: "Send an email", group: "Talk", about: "Writes to someone from your own mailbox. Their answer arrives in the inbox.", ports: next, gives: [["sent", "Whether it was sent"]],
+    fields: [{ key: "mailboxId", label: "From", kind: "mailbox", start: "" }, { key: "to", label: "To", kind: "template", start: "{{contact.email}}" }, { key: "subject", label: "Subject", kind: "template" }, { key: "text", label: "Message", kind: "long", maxLength: 4000 }] },
 
   // ---- CRM
   "crm.save": { label: "Save a lead", group: "CRM", about: "Finds the contact or adds one, then adds a lead or updates the open one.", ports: next, gives: [["leadId", "Lead"], ["isNew", "Whether the contact is new"]],
