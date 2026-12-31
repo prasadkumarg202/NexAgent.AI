@@ -2,7 +2,7 @@
 
 A white-label platform for agencies that sell AI chat and voice agents. The platform owner sells plans to agencies. Each agency sells to its own customers, under its own brand and at its own prices.
 
-**Built so far: Phase 1.** Sign-in, tenants, roles, admin and agency dashboards, customers, plans, subscriptions, offline payments, branding and the audit log. There are no AI agents yet. [docs/ROADMAP.md](docs/ROADMAP.md) says exactly what works and what doesn't.
+**Built so far: Phases 1 and 2.** Sign-in, tenants, roles, dashboards, plans, subscriptions, branding and the audit log. AI providers with fallback, an agent builder with versions and a test chat, and knowledge from documents and websites. [docs/ROADMAP.md](docs/ROADMAP.md) says exactly what works and what doesn't.
 
 | Document | What it covers |
 | --- | --- |
@@ -15,10 +15,12 @@ A white-label platform for agencies that sell AI chat and voice agents. The plat
 
 ## Work on it
 
-Needs Node 22, pnpm, and PostgreSQL 16 and Redis installed locally. Tests start their own throwaway servers.
+Needs Node 22, pnpm, Python 3.13, and PostgreSQL 16 with pgvector and Redis installed locally. Tests start their own throwaway servers. Set `PYTHON` if the packages below are in a virtual environment.
 
 ```sh
 pnpm install
+pip install -r services/ai/requirements.txt -r services/ai/requirements-dev.txt
+(cd services/ai && python -m pytest)
 pnpm test        # API, access rules, billing and jobs, against a real database
 pnpm typecheck && pnpm lint
 pnpm build && pnpm test:e2e   # the built app in a real browser
@@ -28,7 +30,8 @@ pnpm openapi     # after changing a route
 | Folder | Contents |
 | --- | --- |
 | `apps/web` | Next.js screens, and the mount point for the API |
-| `apps/worker` | Background jobs: mail, subscription renewals, clean-up |
+| `apps/worker` | Background jobs: mail, subscription renewals, reading documents, clean-up |
+| `services/ai` | Python service that reads documents and web pages, and makes embeddings |
 | `packages/server` | All API routes, services and validation |
 | `db/migrations` | SQL, applied in order. Never edit one that has been applied |
 | `infra` | Dockerfile, proxy settings, backup script |
