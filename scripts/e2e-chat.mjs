@@ -42,7 +42,7 @@ try {
   if (!(await me("GET", `/orgs/${cu.id}/models`)).body.some((m) => m.model === "fake")) await root("POST", `/providers/${ai.id}/models`, { model: "fake" });
   const kb = (await me("POST", `/orgs/${cu.id}/knowledge`, { name: "Clinic facts" })).body;
   await me("POST", `/knowledge/${kb.id}/text`, { title: "Price list", text: "Teeth whitening costs 4,200 rupees at Harbour Dental and takes one hour." });
-  worker = spawn(process.execPath, ["apps/worker/dist/main.mjs"], { env: { ...process.env, SMTP_URL: "" }, stdio: ["ignore", "ignore", "inherit"] });
+  worker = spawn(process.execPath, ["apps/worker/dist/main.mjs"], { env: { ...process.env, APP_URL: BASE, SMTP_URL: "" }, stdio: ["ignore", "ignore", "inherit"] });
   for (let i = 0; (await row("select status from knowledge_documents where kb_id = $1", [kb.id])).status !== "ready"; i++) { assert(i < 60, "document was not read"); await new Promise((r) => setTimeout(r, 500)); }
   agent = (await me("POST", `/orgs/${cu.id}/agents`, { name: "Front desk", type: "support" })).body.id;
   const draft = (await me("GET", `/agents/${agent}`)).body.draft;

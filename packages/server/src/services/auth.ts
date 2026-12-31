@@ -46,7 +46,7 @@ export async function resolveSession(token: string | undefined): Promise<User | 
 export const logout = (token: string | undefined) => asAuth(async (tx) => { if (token) await tx.q("delete from sessions where token_hash = $1", [tokenHash(token)]); });
 
 /** Says the same thing whether or not the account exists. */
-export async function forgotPassword(input: z.infer<typeof S.Forgot>, meta: Meta, brandName?: string) {
+export async function forgotPassword(input: z.infer<typeof S.Forgot>, meta: Meta, brandName?: string, site = config().APP_URL) {
   await limit("forgot-ip", meta.ip, 20, 3600);
   await limit("forgot-email", input.email, 5, 3600);
   await asAuth(async (tx) => {
@@ -57,7 +57,7 @@ export async function forgotPassword(input: z.infer<typeof S.Forgot>, meta: Meta
     await tx.q("insert into password_resets (user_id, token_hash, expires_at) values ($1,$2, now() + interval '1 hour')", [u.id, tokenHash(token)]);
     const brand = brandName ?? config().PLATFORM_NAME;
     await queueEmail(tx, { orgId: null, to: input.email, fromName: brand, subject: `Reset your ${brand} password`,
-      text: `Use this link to choose a new password. It works once and expires in 1 hour.\n\n${config().APP_URL}/reset?token=${token}\n\nIf you didn't ask for this, you can ignore this email.` });
+      text: `Use this link to choose a new password. It works once and expires in 1 hour.\n\n${site}/reset?token=${token}\n\nIf you didn't ask for this, you can ignore this email.` });
   });
 }
 

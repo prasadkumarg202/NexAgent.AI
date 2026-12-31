@@ -1,16 +1,25 @@
 // Drives the built app in a real browser through the MVP workflow up to a tested, published agent.
 // Run "pnpm build" first. Screenshots land in $SHOTS when it is set.
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
 import { cpSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { chromium } from "playwright";
+const pg = createRequire(new URL("../packages/server/package.json", import.meta.url))("pg");
 
 const PORT = process.env.E2E_PORT ?? "3939", BASE = `http://localhost:${PORT}`, PW = "correct-horse-battery", out = "apps/web/.next/standalone/apps/web", shots = process.env.SHOTS;
 cpSync("apps/web/.next/static", `${out}/.next/static`, { recursive: true });
 if (shots) mkdirSync(shots, { recursive: true });
-const server = spawn(process.execPath, [`${out}/server.js`], { env: { ...process.env, NODE_ENV: "production", PORT, HOSTNAME: "127.0.0.1", APP_URL: BASE, SMTP_URL: "" }, stdio: ["ignore", "ignore", "inherit"] });
-const worker = spawn(process.execPath, ["apps/worker/dist/main.mjs"], { env: { ...process.env, SMTP_URL: "" }, stdio: ["ignore", "ignore", "inherit"] });
+// Stands in for Razorpay, so the real worker and the real web app can take a payment.
+let link;
+const rzp = createServer(async (q, s) => { let b = ""; for await (const c of q) b += c; if (q.method === "POST") link = { ...JSON.parse(b), id: "plink_e2e", short_url: "https://rzp.test/plink_e2e", status: "created" }; s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify(q.method === "POST" ? link : { items: [] })); });
+await new Promise((r) => rzp.listen(0, "127.0.0.1", r));
+const env = { ...process.env, NODE_ENV: "production", APP_URL: BASE, RAZORPAY_API_URL: `http://127.0.0.1:${rzp.address().port}`, SMTP_URL: "" };
+const worker = spawn(process.execPath, ["apps/worker/dist/main.mjs"], { env, stdio: ["ignore", "ignore", "inherit"] });
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_OWNER });
+const server = spawn(process.execPath, [`${out}/server.js`], { env: { ...env, PORT, HOSTNAME: "127.0.0.1" }, stdio: ["ignore", "ignore", "inherit"] });
 // A stand-in AI model. It repeats the price it was given, so the test proves that the document reached the model.
 const model = createServer(async (req, res) => {
   if (req.method === "GET") return res.end(JSON.stringify({ data: [{ id: "stand-in" }] }));
@@ -23,7 +32,7 @@ const model = createServer(async (req, res) => {
 let browser;
 try {
   for (let i = 0; ; i++) { try { if ((await fetch(BASE + "/api/v1/health")).ok) break; } catch {} assert(i < 60, "server did not start"); await new Promise((r) => setTimeout(r, 250)); }
-  browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  browser = await chromium.launch({ args: ["--host-resolver-rules=MAP *.coastal.test 127.0.0.1"], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
   const problems = [];
   const open = async () => {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 850 } })).newPage();
@@ -34,7 +43,7 @@ try {
   const shot = async (p, name) => { assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} scrolls sideways`); if (shots) await p.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
   const go = (p, name) => p.getByRole("button", { name, exact: true }).click();
   const heading = (p, name) => p.getByRole("heading", { level: 1, name }).waitFor();
-  const link = async (p) => { const v = await p.getByLabel("Invitation link").inputValue(); await go(p, "Done"); return v; };
+  const invitation = async (p) => { const v = await p.getByLabel("Invitation link").inputValue(); await go(p, "Done"); return v; };
   const join = async (url, name) => { const p = await open(); await p.goto(url); assert(!(await p.title()).includes("NexAgent")); await shot(p, "invite"); await p.getByLabel("Your name").fill(name); await p.getByLabel("Password").fill(PW); await go(p, "Join"); return p; };
 
   const admin = await open();
@@ -53,7 +62,7 @@ try {
     await admin.getByLabel("Agency name").fill(name); await admin.getByLabel("Contact email").fill(`hello@${name.split(" ")[0].toLowerCase()}.test`); await admin.getByLabel("Admin's email").fill(`owner@${name.split(" ")[0].toLowerCase()}.test`);
     if (name.startsWith("Coastal")) await shot(admin, "admin-new-agency");
     await go(admin, "Create agency");
-    return join(await link(admin), `${name.split(" ")[0]} Owner`);
+    return join(await invitation(admin), `${name.split(" ")[0]} Owner`);
   };
   const agency = await makeAgency("Coastal Automations"), rival = await makeAgency("Rival Bots");
   await heading(agency, "Dashboard"); await agency.getByText("Add your first customer").waitFor(); await shot(agency, "agency-empty");
@@ -65,7 +74,7 @@ try {
   await agency.getByText("₹15,000").waitFor();
   await agency.getByRole("link", { name: "Customers" }).click(); await go(agency, "New customer");
   await agency.getByLabel("Business name").fill("Harbour Dental"); await agency.getByLabel("Contact email").fill("desk@harbour.test"); await agency.getByLabel("Invite their admin").fill("boss@harbour.test"); await agency.locator("select").first().selectOption({ index: 1 }); await go(agency, "Create customer");
-  const invite = await link(agency);
+  const invite = await invitation(agency);
   await agency.getByRole("link", { name: "Harbour Dental" }).click(); await heading(agency, "Harbour Dental");
   const customerUrl = agency.url();
   await go(agency, "Record a payment"); await agency.getByLabel("Bank or UPI reference").fill("UTR900001"); await agency.locator("form").getByRole("button", { name: "Record payment" }).click();
@@ -101,13 +110,43 @@ try {
   for (const [path, n] of [[agentUrl, "m-agent"], [kbUrl, "m-knowledge"], ["/portal/harbour-dental/models", "m-models"]]) { await boss.setViewportSize({ width: 390, height: 800 }); await boss.goto(new URL(path, BASE).href); await shot(boss, n); }
   await boss.setViewportSize({ width: 1280, height: 850 });
 
+  // Getting paid: tax details, a gateway, an online payment, usage and a branded domain.
+  await agency.goto(BASE + "/agency/coastal-automations/payments"); await agency.getByLabel("Business name").fill("Coastal Automations Pvt Ltd"); await agency.getByLabel("GSTIN").fill("27AAPFU0939F1ZX"); await agency.getByLabel("GST rate (%)").fill("18"); await go(agency, "Save details");
+  await agency.getByText("This GSTIN isn't valid").waitFor(); await agency.getByLabel("GSTIN").fill("27AAPFU0939F1ZV"); await go(agency, "Save details"); await agency.getByText("Details saved").first().waitFor();
+  await go(agency, "Connect Razorpay"); await agency.getByLabel("Key ID").fill("rzp_test_e2e12345"); await agency.getByLabel("Key secret").fill("a-key-secret"); await agency.getByLabel("Webhook secret").fill("a-webhook-secret"); await go(agency, "Check and save"); await agency.getByText("Test, no real money").waitFor(); await shot(agency, "agency-payments");
+  await agency.goto(BASE + "/agency/coastal-automations/customers"); await go(agency, "New customer");
+  await agency.getByLabel("Business name").fill("Lakeside Clinic"); await agency.getByLabel("Contact email").fill("desk@lakeside.test"); await agency.getByLabel("Invite their admin").fill("boss@lakeside.test"); await agency.locator("select").first().selectOption({ index: 1 }); await go(agency, "Create customer");
+  const buyer = await join(await invitation(agency), "Lakeside Boss"); await heading(buyer, "Lakeside Clinic");
+  await buyer.getByRole("link", { name: "Your subscription" }).click(); await buyer.getByText("Payment due").first().waitFor(); await shot(buyer, "customer-subscription");
+  await buyer.getByRole("link", { name: /^INV\// }).click(); await buyer.getByText("₹17,700").first().waitFor(); assert.match(await buyer.locator("article").innerText(), /CGST 9%[\s\S]*SGST 9%/);
+  await buyer.route("https://rzp.test/**", (r) => r.fulfill({ status: 302, headers: { location: link.callback_url } }));
+  await go(buyer, "Pay ₹17,700"); await buyer.getByText("Checking for your payment").waitFor(); await buyer.getByText("To pay").waitFor();
+  assert.equal(link.amount, 1770000);
+  const body = JSON.stringify({ event: "payment_link.paid", payload: { payment_link: { entity: { ...link, status: "paid" } }, payment: { entity: { id: "pay_e2e", amount: link.amount, currency: "INR", status: "captured", created_at: Math.floor(Date.now() / 1000) } } } });
+  const agencyId = (await db.query("select id from organizations where slug = 'coastal-automations'")).rows[0].id, clinic = (await db.query("select id from organizations where slug = 'lakeside-clinic'")).rows[0].id;
+  const hook = await fetch(`${BASE}/api/v1/webhooks/razorpay/${agencyId}`, { method: "POST", body, headers: { "x-razorpay-signature": createHmac("sha256", "a-webhook-secret").update(body).digest("hex"), "x-razorpay-event-id": "ev_e2e" } }); assert.equal(hook.status, 200);
+  await buyer.getByText("reference pay_e2e").waitFor({ timeout: 20_000 }); await shot(buyer, "customer-invoice");
+  await db.query("select app.record_usage($1, 'reply:1', 'widget', null, null, 'groq', 'gpt-oss-20b', 1, 900, 150, 0, 0, 0)", [clinic]);
+  await buyer.getByRole("link", { name: "Usage" }).click(); await heading(buyer, "Usage"); await buyer.getByText("gpt-oss-20b").waitFor(); await shot(buyer, "customer-usage");
+  await agency.goto(BASE + "/agency/coastal-automations/usage"); await agency.getByRole("link", { name: "Lakeside Clinic" }).waitFor(); await shot(agency, "agency-usage");
+  await agency.goto(BASE + "/agency/coastal-automations/invoices"); await agency.getByRole("cell", { name: "Lakeside Clinic" }).waitFor(); await shot(agency, "agency-invoices");
+  await admin.goto(BASE + "/admin/usage"); await admin.getByRole("link", { name: "Coastal Automations" }).waitFor(); await shot(admin, "admin-usage");
+  await agency.goto(BASE + "/agency/coastal-automations/branding"); await go(agency, "Add an address"); await agency.getByLabel("Address", { exact: true }).fill("portal.coastal.test"); await agency.locator("form").getByRole("button", { name: "Add address" }).click(); await agency.getByText("_verify.portal.coastal.test").waitFor(); await shot(agency, "agency-domain");
+  await db.query("update custom_domains set status = 'verified', verified_at = now(), checked_at = now()");
+  const OWN = `http://portal.coastal.test:${PORT}`, visitor = await open();
+  await visitor.goto(OWN); await heading(visitor, "Sign in"); await visitor.getByText("Coastal Assist").waitFor(); await shot(visitor, "own-domain-login");
+  await visitor.getByLabel("Email").fill("boss@lakeside.test"); await visitor.getByLabel("Password").fill(PW); await go(visitor, "Sign in"); await heading(visitor, "Lakeside Clinic");
+  for (const path of ["/", "/login", "/portal/lakeside-clinic/subscription", "/account", "/reset", "/nowhere"]) { await visitor.goto(OWN + path); assert(!(await visitor.content()).includes("NexAgent"), `platform name leaks at ${path}`); assert.equal(await visitor.title(), "Coastal Assist"); }
+  for (const path of ["/admin", "/a/rival-bots"]) { await visitor.goto(OWN + path); await heading(visitor, "Page not found"); }
+  await visitor.goto(`http://other.coastal.test:${PORT}/login`); await heading(visitor, "Nothing is set up at this address"); assert(!(await visitor.content()).includes("NexAgent"));
+
   for (const [p, url] of [[rival, new URL(agentUrl).pathname], [rival, new URL(kbUrl).pathname], [boss, customerUrl], [boss, "/admin"], [boss, "/agency/coastal-automations"], [rival, "/agency/coastal-automations"], [rival, customerUrl.replace("coastal-automations", "rival-bots")], [rival, "/portal/harbour-dental"], [agency, "/admin/agencies"]]) {
     await p.goto(new URL(url, BASE).href); await heading(p, "Page not found");
   }
   await agency.goto(customerUrl); await go(agency, "Suspend"); await agency.getByRole("alertdialog").getByRole("button", { name: "Suspend" }).click(); await agency.getByRole("button", { name: "Activate" }).waitFor();
   await boss.goto(BASE); await heading(boss, "No active account");
 
-  for (const [p, path, n] of [[admin, "/admin", "m-admin"], [agency, customerUrl, "m-customer"], [agency, "/agency/coastal-automations/plans", "m-plans"], [admin, "/admin/audit", "m-audit"], [admin, "/admin/team", "m-team"]]) { await p.setViewportSize({ width: 390, height: 800 }); await p.goto(new URL(path, BASE).href); await shot(p, n); }
+  for (const [p, path, n] of [[admin, "/admin", "m-admin"], [agency, customerUrl, "m-customer"], [agency, "/agency/coastal-automations/plans", "m-plans"], [admin, "/admin/audit", "m-audit"], [admin, "/admin/team", "m-team"], [buyer, "/portal/lakeside-clinic/usage", "m-usage"], [agency, "/agency/coastal-automations/payments", "m-payments"], [agency, "/agency/coastal-automations/branding", "m-branding"]]) { await p.setViewportSize({ width: 390, height: 800 }); await p.goto(new URL(path, BASE).href); await shot(p, n); }
   await admin.setViewportSize({ width: 1280, height: 850 }); await admin.goto(BASE + "/admin"); await shot(admin, "admin-dashboard"); await admin.goto(BASE + "/admin/audit"); await shot(admin, "admin-audit");
   await go(admin, "Sign out"); await heading(admin, "Sign in");
   await agency.goto(BASE + "/a/harbour-dental");
@@ -117,4 +156,4 @@ try {
 } catch (e) {
   let i = 0; if (shots) for (const c of browser?.contexts() ?? []) for (const p of c.pages()) await p.screenshot({ path: `${shots}/failed-${i++}.png`, fullPage: true }).catch(() => {});
   throw e;
-} finally { await browser?.close(); server.kill(); worker.kill(); model.close(); }
+} finally { await browser?.close(); server.kill(); worker.kill(); model.close(); rzp.close(); await db.end(); }

@@ -1,12 +1,17 @@
 import { writeFileSync } from "node:fs";
 import nodemailer from "nodemailer";
 import pg from "pg";
+import { checkDomains, processWebhooks, reconcile, runBilling, sendNotices } from "./billing";
 import { processDocument } from "./documents";
 import { advanceSubscriptions, cleanUp, sendMail } from "./jobs";
 
-const { DATABASE_URL_WORKER, SMTP_URL, MAIL_FROM, AI_SERVICE_URL, AI_SERVICE_TOKEN } = process.env;
+const { DATABASE_URL_WORKER, SMTP_URL, MAIL_FROM, APP_URL, PLATFORM_NAME = "NexAgent AI", SECRETS_KEY, AI_SERVICE_URL, AI_SERVICE_TOKEN } = process.env;
 if (!DATABASE_URL_WORKER) throw new Error("DATABASE_URL_WORKER is not set");
 if (SMTP_URL && !MAIL_FROM) throw new Error("MAIL_FROM is not set");
+if (!APP_URL) throw new Error("APP_URL is not set");
+if (!SECRETS_KEY) throw new Error("SECRETS_KEY is not set");
+const site = { appUrl: APP_URL, platformName: PLATFORM_NAME };
+pg.types.setTypeParser(20, Number);
 const db = new pg.Pool({ connectionString: DATABASE_URL_WORKER, max: 4 });
 const log = (level: string, msg: string, extra: object = {}) => console.log(JSON.stringify({ level, msg, ...extra }));
 db.on("error", (e) => log("error", "idle db client", { error: e.message }));
@@ -26,6 +31,11 @@ function every(name: string, ms: number, job: () => Promise<unknown>) {
   start();
 }
 every("subscriptions", 60_000, () => advanceSubscriptions(db));
+every("billing", 60_000, () => runBilling(db));
+every("notices", 60_000, () => sendNotices(db, site));
+every("webhooks", 3_000, () => processWebhooks(db));
+every("reconcile", 60_000, () => reconcile(db));
+every("domains", 60_000, () => checkDomains(db, site));
 if (smtp) every("mail", 5_000, () => sendMail(db, (m) => smtp.sendMail({ from: { name: m.fromName ?? "", address: MAIL_FROM! }, to: m.to, replyTo: m.replyTo ?? undefined, subject: m.subject, text: m.text })));
 if (AI_SERVICE_URL && AI_SERVICE_TOKEN) every("documents", 3_000, async () => { while (!stopping && await processDocument(db, { url: AI_SERVICE_URL, token: AI_SERVICE_TOKEN })); });
 else log("warn", "AI_SERVICE_URL is not set. Uploaded documents stay queued.");

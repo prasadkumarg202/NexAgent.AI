@@ -1,11 +1,11 @@
 "use client";
-import { BookOpenText, Bot, Building2, ChevronsUpDown, CreditCard, Cpu, Globe, History, Inbox, LayoutDashboard, LogOut, Menu, Palette, Receipt, UserRound, Users, X } from "lucide-react";
+import { Activity, BookOpenText, Bot, Building2, ChevronsUpDown, CreditCard, Cpu, FileText, Globe, History, Inbox, Landmark, LayoutDashboard, LogOut, Menu, Palette, Receipt, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { cn } from "./ui";
-const ICONS = { dashboard: LayoutDashboard, accounts: Building2, plans: Receipt, team: Users, branding: Palette, billing: CreditCard, audit: History, agents: Bot, knowledge: BookOpenText, models: Cpu, inbox: Inbox, website: Globe };
+const ICONS = { dashboard: LayoutDashboard, accounts: Building2, plans: Receipt, team: Users, branding: Palette, billing: CreditCard, audit: History, agents: Bot, knowledge: BookOpenText, models: Cpu, usage: Activity, invoices: FileText, payments: Landmark, inbox: Inbox, website: Globe };
 export interface NavItem { href: string; label: string; icon: keyof typeof ICONS }
 
 export function Shell({ brand, logo, account, role, items, user, signOutTo, canSwitch, children }: { brand: string; logo: string | null; account?: string; role: string; items: NavItem[]; user: { name: string; email: string }; signOutTo: string; canSwitch: boolean; children: React.ReactNode }) {
@@ -13,7 +13,7 @@ export function Shell({ brand, logo, account, role, items, user, signOutTo, canS
   const link = "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium";
   return <div className="lg:grid lg:min-h-dvh lg:grid-cols-[15.5rem_1fr]">
     <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-card focus:p-3">Skip to content</a>
-    <header className="border-b border-line bg-card lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-r lg:border-b-0">
+    <header className="print:hidden border-b border-line bg-card lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-r lg:border-b-0">
       <div className="flex min-h-16 items-center justify-between gap-2 px-5">
         <Link href={home} className="flex min-w-0 items-center gap-2.5 font-semibold">{logo ? <img src={logo} alt={brand} className="max-h-9 max-w-40 object-contain" /> : <><span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-brand text-on-brand">{brand[0]}</span><span className="truncate">{brand}</span></>}</Link>
         <button type="button" aria-expanded={open} aria-controls="nav" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen(!open)} className="grid size-11 place-items-center lg:hidden">{open ? <X /> : <Menu />}</button>

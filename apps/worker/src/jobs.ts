@@ -7,9 +7,9 @@ export async function advanceSubscriptions(db: pg.Pool) {
   const run = async (sql: string) => (await db.query(sql)).rows[0].n as number;
   return {
     cancelled: await run(`with u as (update subscriptions set status = 'cancelled', ended_at = now() where cancel_at_period_end and status in ('trialing','active','past_due') and current_period_end <= now() returning id, subscriber_org_id)` + log("subscription.cancelled")),
-    freeRenewed: await run(`with u as (update subscriptions set current_period_start = current_period_end, current_period_end = current_period_end + case interval when 'year' then interval '1 year' else interval '1 month' end
-      where status = 'active' and amount_minor = 0 and current_period_end <= now() returning id, subscriber_org_id)` + log("subscription.renewed")),
-    pastDue: await run(`with u as (update subscriptions set status = 'past_due', grace_until = now() + interval '${GRACE_DAYS} days' where status in ('trialing','active') and amount_minor > 0 and current_period_end <= now() returning id, subscriber_org_id)` + log("subscription.past_due")),
+    freeRenewed: await run(`with u as (update subscriptions set current_period_start = greatest(current_period_end, now() - interval '1 day'), current_period_end = app.plus_interval(greatest(current_period_end, now() - interval '1 day'), interval), status = 'active', grace_until = null
+      where status in ('trialing','active','past_due') and app.renewal_minor(id) = 0 and current_period_end <= now() returning id, subscriber_org_id)` + log("subscription.renewed")),
+    pastDue: await run(`with u as (update subscriptions set status = 'past_due', grace_until = now() + interval '${GRACE_DAYS} days' where status in ('trialing','active') and app.renewal_minor(id) > 0 and current_period_end <= now() returning id, subscriber_org_id)` + log("subscription.past_due")),
     expired: await run(`with u as (update subscriptions set status = 'expired', ended_at = now() where status = 'past_due' and grace_until <= now() returning id, subscriber_org_id)` + log("subscription.expired")),
   };
 }

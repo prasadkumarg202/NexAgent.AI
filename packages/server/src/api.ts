@@ -1,12 +1,16 @@
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { asAuth, asPublic, asUser } from "./db";
-import { config, isSecure } from "./config";
+import { config, isSecure, urlOn } from "./config";
 import { ApiError, fromDb, notFound } from "./errors";
+import { tokenHash } from "./crypto";
 import { limit, redis } from "./ratelimit";
 import * as S from "./shared";
 import * as auth from "./services/auth";
 import * as T from "./services/tenants";
 import * as B from "./services/billing";
+import * as I from "./services/invoices";
+import * as D from "./services/domains";
 import { chatRoutes } from "./routes/chat";
 import * as A from "./services/agents";
 import * as K from "./services/knowledge";
@@ -18,7 +22,7 @@ const cookie = (value: string, maxAge: number) => `${cookieName()}=${value}; Pat
 const signedIn = (token: string) => new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "set-cookie": cookie(token, auth.SESSION_DAYS * 86400) } });
 
 export interface Req { params: Record<string, string>; query: URLSearchParams; meta: auth.Meta; token?: string; req: Request }
-interface Route { method: string; path: string; summary: string; public: boolean; body?: z.ZodType; run(r: Req, body: any, user: auth.User): Promise<unknown> }
+interface Route { method: string; path: string; summary: string; public: boolean; /** Called by another server, which proves itself by signature or token. */ external?: boolean; body?: z.ZodType; run(r: Req, body: any, user: auth.User): Promise<unknown> }
 const routes: Route[] = [];
 type Out<B> = B extends z.ZodType ? z.infer<B> : undefined;
 
@@ -40,7 +44,8 @@ open("POST", "/auth/login", "Sign in", S.Login, async (r, b) => signedIn(await a
 open("POST", "/auth/logout", "Sign out", undefined, async (r) => { await auth.logout(r.token); return new Response(null, { status: 204, headers: { "set-cookie": cookie("", 0) } }); });
 open("POST", "/auth/forgot", "Email a password reset link", S.Forgot, async (r, b) => {
   const brand = b.slug ? await asPublic((tx) => T.publicBranding(tx, b.slug!)) : undefined;
-  await auth.forgotPassword(b, r.meta, brand?.display_name);
+  const host = await D.hostBrand(r.req.headers.get("host"));
+  await auth.forgotPassword(b, r.meta, brand?.display_name, host?.kind === "agency" && host.orgId === brand?.org_id ? urlOn(r.req.headers.get("host")!.replace(/:\d+$/, "")) : undefined);
 });
 open("POST", "/auth/reset", "Choose a new password with a reset link", S.Reset, (r, b) => auth.resetPassword(b, r.meta));
 open("POST", "/auth/accept-invite", "Accept an invitation and sign in", S.AcceptInvite, async (r, b) => signedIn(await auth.acceptInvite(b, r.meta)));
@@ -75,6 +80,44 @@ user("PATCH", "/plans/:id", "Edit or retire a plan. Existing subscribers keep th
 user("PUT", "/orgs/:id/subscription", "Start a subscription or change its plan", S.AssignPlan, (c, r, b) => B.assignPlan(c, r.params.id!, b));
 user("POST", "/subscriptions/:id/cancel", "Cancel now or at the period end", S.CancelSubscription, (c, r, b) => B.cancelSubscription(c, r.params.id!, b.atPeriodEnd));
 user("POST", "/subscriptions/:id/payments", "Record a payment received outside a gateway", S.OfflinePayment, (c, r, b) => B.recordPayment(c, r.params.id!, b));
+
+// ---- invoices, credit and usage
+user("GET", "/orgs/:id/invoices", "Invoices an account received, or with ?as=seller the ones it issued", undefined, (c, r) => I.invoices(c.tx, r.params.id!, r.query.get("as") === "seller"));
+user("GET", "/invoices/:id", "Get an invoice", undefined, (c, r) => I.invoice(c.tx, r.params.id!));
+user("POST", "/invoices/:id/pay", "Get a payment page for an open invoice", undefined, async (c, r) => { await limit("pay", c.user.id, 30, 3600); return I.payOnline(c, r.params.id!); });
+user("POST", "/invoices/:id/payments", "Record a payment received outside a gateway", S.InvoicePayment, (c, r, b) => B.payInvoiceOffline(c, r.params.id!, b));
+user("POST", "/invoices/:id/void", "Cancel an unpaid usage or credit invoice", S.VoidInvoice, (c, r, b) => I.voidInvoice(c, r.params.id!, b.reason));
+user("GET", "/orgs/:id/credit", "Prepaid credit and its history", undefined, (c, r) => I.credit(c.tx, r.params.id!));
+user("POST", "/orgs/:id/credit", "Ask to buy prepaid credit. Returns an invoice to pay", S.BuyCredit, (c, r, b) => I.buyCredit(c, r.params.id!, b.amountMinor));
+user("PUT", "/orgs/:id/credit", "Set when to warn about low credit", S.CreditSettings, (c, r, b) => I.creditSettings(c, r.params.id!, b.lowBalanceMinor));
+user("GET", "/orgs/:id/usage", "Usage and charges for a month (?month=2027-01)", undefined, (c, r) => I.usage(c.tx, r.params.id!, r.query.get("month")));
+user("GET", "/orgs/:id/usage.csv", "Daily usage for a month as CSV", undefined, async (c, r) => {
+  const u = await I.usage(c.tx, r.params.id!, r.query.get("month"));
+  return new Response(I.usageCsv(u), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="usage-${u.month}.csv"` } });
+});
+user("GET", "/agencies/:id/usage-by-customer", "Each customer's usage, charges and payments for a month", undefined, (c, r) => I.usageByCustomer(c.tx, r.params.id!, r.query.get("month")));
+user("GET", "/platform/usage", "Each agency's usage and what it cost the platform", undefined, (c, r) => I.platformUsage(c.tx, r.query.get("month")));
+user("GET", "/orgs/:id/billing-profile", "Name, address and tax details for invoices", undefined, (c, r) => I.profile(c.tx, r.params.id!));
+user("PUT", "/orgs/:id/billing-profile", "Save invoice details", S.BillingProfile, (c, r, b) => I.saveProfile(c, r.params.id!, b));
+user("GET", "/orgs/:id/gateway", "The connected payment gateway, without its secrets", undefined, (c, r) => I.gateway(c.tx, r.params.id!));
+user("PUT", "/orgs/:id/gateway", "Connect Razorpay", S.Gateway, async (c, r, b) => { await limit("gateway", c.user.id, 20, 3600); return I.saveGateway(c, r.params.id!, b); });
+user("DELETE", "/orgs/:id/gateway", "Disconnect the payment gateway", undefined, (c, r) => I.removeGateway(c, r.params.id!));
+open("POST", "/webhooks/razorpay/:id", "Razorpay calls this. Signed with the seller's webhook secret", undefined, async (r) => I.receiveWebhook(r.params.id!, r.req.headers, (await readBody(r.req, 200_000)).toString("utf8")));
+
+// ---- domains
+user("GET", "/orgs/:id/domains", "An agency's web addresses and the DNS records they need", undefined, (c, r) => D.domains(c.tx, r.params.id!));
+user("POST", "/orgs/:id/domains", "Add a web address", S.NewDomain, (c, r, b) => D.addDomain(c, r.params.id!, b));
+user("POST", "/domains/:id/check", "Check the DNS records now", undefined, async (c, r) => { await limit("dns", c.user.id, 60, 3600); return D.verifyDomain(c, r.params.id!); });
+user("DELETE", "/domains/:id", "Remove a web address", undefined, (c, r) => D.removeDomain(c, r.params.id!));
+open("GET", "/proxy/allowed", "Caddy asks this before it gets a certificate", undefined, async (r) => {
+  if ((await D.hostBrand(r.query.get("domain")))?.kind !== "agency") throw notFound("That domain");
+});
+open("GET", "/proxy/traefik", "Traefik reads agency domains here. Needs the x-config-token header", undefined, async (r) => {
+  const want = config().DOMAIN_CONFIG_TOKEN, got = r.req.headers.get("x-config-token") ?? "";
+  if (!want || !timingSafeEqual(tokenHash(want), tokenHash(got))) throw notFound("That address");
+  return D.traefikConfig();
+});
+routes.find((r) => r.path === "/webhooks/razorpay/:id")!.external = true;
 
 // ---- branding and audit
 user("GET", "/orgs/:id/branding", "Get branding", undefined, (c, r) => T.branding(c.tx, r.params.id!));
@@ -195,8 +238,11 @@ export async function handle(req: Request): Promise<Response> {
   const path = url.pathname.replace(/^\/api\/v1/, "");
   let res: Response, userId: string | undefined;
   try {
-    if (req.method !== "GET" && !sameOrigin(req)) throw new ApiError(403, "bad_origin", "This request didn't come from the app.");
-    const { route, params } = match(req.method, path);
+    // An unknown address is reported the same way as before, so matching first reveals nothing new.
+    const found = (() => { try { return match(req.method, path); } catch (e) { return e as ApiError; } })();
+    if (req.method !== "GET" && !(!(found instanceof ApiError) && found.route.external) && !sameOrigin(req)) throw new ApiError(403, "bad_origin", "This request didn't come from the app.");
+    if (found instanceof ApiError) throw found;
+    const { route, params } = found;
     const token = sessionToken(req.headers);
     const r: Req = { params, query: url.searchParams, token, req, meta: { ip: clientIp(req.headers), userAgent: req.headers.get("user-agent") ?? "" } };
     let u: auth.User | null = null;

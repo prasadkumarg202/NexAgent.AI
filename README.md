@@ -2,7 +2,7 @@
 
 A white-label platform for agencies that sell AI chat and voice agents. The platform owner sells plans to agencies. Each agency sells to its own customers, under its own brand and at its own prices.
 
-**Built so far: Phases 1 and 2.** Sign-in, tenants, roles, dashboards, plans, subscriptions, branding and the audit log. AI providers with fallback, an agent builder with versions and a test chat, and knowledge from documents and websites. [docs/ROADMAP.md](docs/ROADMAP.md) says exactly what works and what doesn't.
+**Built so far: Phases 1 and 2, and branding and billing.** Sign-in, tenants, roles, dashboards, plans, subscriptions, usage limits, GST invoices, Razorpay, prepaid credit, agency domains, branding and the audit log. AI providers with fallback, an agent builder with versions and a test chat, and knowledge from documents and websites. [docs/ROADMAP.md](docs/ROADMAP.md) says exactly what works and what doesn't.
 
 | Document | What it covers |
 | --- | --- |
