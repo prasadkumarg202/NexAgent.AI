@@ -1,0 +1,15 @@
+import { tenants } from "@agentops/server";
+import Link from "next/link";
+import { fmtTime, load } from "@/lib/session";
+import { button, Empty, PageHead, Panel, Table } from "./ui";
+const WORDS: Record<string, string> = {
+  "auth.login": "Signed in", "auth.password_reset": "Reset their password", "auth.password_changed": "Changed their password", "platform.admin_created": "Set up the platform", "agency.created": "Created the agency", "agency.updated": "Edited the agency", "agency.active": "Activated the agency", "agency.suspended": "Suspended the agency",
+  "customer.created": "Created the customer", "customer.updated": "Edited the customer", "customer.active": "Activated the customer", "customer.suspended": "Suspended the customer", "member.invited": "Invited someone", "member.invite_revoked": "Withdrew an invitation", "member.joined": "Joined the team", "member.role_changed": "Changed a role", "member.removed": "Removed a team member",
+  "plan.created": "Created a plan", "plan.updated": "Edited a plan", "subscription.started": "Started a plan", "subscription.plan_changed": "Changed the plan", "subscription.cancel_scheduled": "Scheduled a cancellation", "subscription.cancelled": "Cancelled the plan", "subscription.past_due": "Payment became due", "subscription.expired": "Plan expired", "subscription.renewed": "Plan renewed",
+  "payment.recorded": "Recorded a payment", "branding.updated": "Changed branding", "branding.logo_uploaded": "Uploaded a logo", "branding.favicon_uploaded": "Uploaded a favicon",
+};
+export async function Audit({ orgId, before }: { orgId: string; before?: string }) {
+  const rows = await load((tx) => tenants.auditLog(tx, orgId, before && !Number.isNaN(Date.parse(before)) ? before : undefined));
+  return <><PageHead title="Activity" note="Every change, newest first. Entries can't be edited or deleted." /><Panel>{rows.length ? <Table head={["When", "Who", "What", "Account", "Details"]}>{rows.map((r) => <tr key={r.id}><td className="num whitespace-nowrap text-soft">{fmtTime(r.created_at)}</td><td className="whitespace-nowrap">{r.actor ?? "System"}</td><td className="whitespace-nowrap">{WORDS[r.action] ?? r.action}</td><td>{r.org_name ?? ""}</td><td className="text-soft">{r.details.email ?? r.details.name ?? r.details.reference ?? r.details.to ?? r.details.plan ?? ""}</td></tr>)}</Table> : <Empty title="Nothing here yet" />}</Panel>
+    {rows.length === 100 && <Link href={`?before=${rows.at(-1)!.created_at.toISOString()}`} className={button({ variant: "outline", className: "mt-4" })}>Older activity</Link>}</>;
+}

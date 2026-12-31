@@ -1,0 +1,6 @@
+import Link from "next/link";
+import { money, type Row } from "@agentops/server";
+import { per } from "./billing";
+import { Button, inputClass, Status, Table } from "./ui";
+export const Search = ({ q, label }: { q: string; label: string }) => <form role="search" className="mb-4 flex max-w-md gap-2"><input type="search" name="q" defaultValue={q} aria-label={label} placeholder="Name or email" className={inputClass} /><Button type="submit" variant="outline">Search</Button></form>;
+export const AccountsTable = ({ rows, base, customers }: { rows: Row[]; base: string; customers?: boolean }) => <Table head={["Name", "Account", "Plan", ...(customers ? [{ label: "Customers", right: true }] : []), { label: "Price", right: true }]}>{rows.map((r) => <tr key={r.id}><td><Link href={`${base}/${r.id}`} className="font-medium underline-offset-2 hover:underline">{r.name}</Link><p className="text-soft">{r.contact_email}</p></td><td><Status value={r.status} /></td><td className="whitespace-nowrap">{r.plan_name ? <>{r.plan_name} <Status value={r.sub_status} /></> : <Status value="none" />}</td>{customers && <td className="num text-right">{r.customers}</td>}<td className="num text-right whitespace-nowrap">{r.plan_name ? `${money(r.amount_minor, r.currency)} ${per(r.interval)}` : ""}</td></tr>)}</Table>;

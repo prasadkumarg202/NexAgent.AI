@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+@theme inline {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --color-paper: #f6f7f9; --color-card: #ffffff; --color-ink: #161b26; --color-soft: #5a6475; --color-line: #e1e5eb; --color-field: #868fa0;
+  --color-brand: var(--brand); --color-on-brand: var(--on-brand); --color-tint: color-mix(in oklab, var(--brand) 9%, white);
+  --color-good: #116a43; --color-good-bg: #e3f4ea; --color-warn: #8a4b00; --color-warn-bg: #fdf0d9; --color-bad: #b3261e; --color-bad-bg: #fce9e7;
+}
+:root { --brand: #1f5fd6; --on-brand: #fff; color-scheme: light; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 4px; }
+button:not(:disabled), select { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
