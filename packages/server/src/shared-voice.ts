@@ -30,7 +30,7 @@ export const VoiceSettings = z.object({
 
 export const NewVoiceConnection = z.object({
   kind: z.enum(["groq", "openai", "sarvam", "twilio"]), name: z.string().trim().min(2, "Enter at least 2 characters.").max(80),
-  accountId: optional(40), secret: z.string().trim().min(16, "That key looks too short.").max(300), shared: z.boolean().default(false),
+  accountId: optional(40), secret: z.string().trim().min(16, "That key looks too short.").max(300), shared: z.union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")]).default(false),
 }).refine((c) => (c.kind === "twilio") === !!c.accountId, { path: ["accountId"], message: "Twilio needs an Account SID, and other providers don't." })
   .refine((c) => !c.accountId || /^AC[0-9a-f]{32}$/.test(c.accountId), { path: ["accountId"], message: "A Twilio Account SID starts with AC and has 34 characters." });
 export const NewVoiceNumber = z.object({ agentId: z.uuid("Choose an agent."), e164, carrier: z.enum(["twilio", "exotel"]), connectionId: optionalId })

@@ -15,7 +15,7 @@ export interface Field {
   name: string; label: string; type?: "text" | "email" | "password" | "textarea" | "select" | "money" | "number" | "percent" | "color" | "date" | "tel" | "hidden";
   value?: string | number | null; hint?: string; options?: [string, string][]; optional?: boolean; slugFrom?: string; autoComplete?: string; half?: boolean;
 }
-export interface FormSpec { schema: keyof typeof S; method: string; url: string; fields: Field[]; submit: string; done?: string; /** Where to go afterwards. {slug} and {id} come from the reply. */ next?: string }
+export interface FormSpec { schema: keyof typeof S; method: string; url: string; fields: Field[]; submit: string; done?: string; /** Where to go afterwards. {slug} and {id} come from the reply. */ next?: string; /** A value from the reply that is shown once. */ reveal?: { from: string; label: string; note: string } }
 type Values = Record<string, string>;
 const key = (n: string) => n.replaceAll(".", "__");
 const shown = (f: Field) => (f.value == null ? "" : f.type === "money" || f.type === "percent" ? String(Number(f.value) / 100) : String(f.value));
@@ -36,7 +36,7 @@ function prepare(fields: Field[], v: Values) {
 
 export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () => void; onCancel?: () => void }) {
   const router = useRouter(), uid = useId();
-  const [invite, setInvite] = useState<string | null>(null);
+  const [shownOnce, setShownOnce] = useState<string | null>(null);
   const { register, handleSubmit, setError, setValue, getFieldState, formState: { errors, dirtyFields } } = useForm<Values>({
     defaultValues: Object.fromEntries(spec.fields.map((f) => [key(f.name), shown(f)])),
     resolver: (values) => {
@@ -51,16 +51,17 @@ export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () =
     mutationFn: (v: Values) => api(spec.method, spec.url, prepare(spec.fields, v)),
     onSuccess: (r: any) => {
       if (spec.done) toast.success(spec.done);
-      if (r?.inviteUrl) { setInvite(r.inviteUrl); router.refresh(); return; }
+      const once = r?.inviteUrl ?? (spec.reveal && r?.[spec.reveal.from]);
+      if (once) { setShownOnce(once); router.refresh(); return; }
       if (spec.next) router.push(spec.next.replace("{slug}", r?.slug ?? "").replace("{id}", r?.id ?? ""));
       router.refresh(); onDone?.();
     },
     onError: (e: CallError) => { for (const [k, msg] of Object.entries(e.fields ?? {})) if (spec.fields.some((f) => f.name === k)) setError(key(k), { message: msg }); },
   });
-  if (invite) return <div className="space-y-4">
-    <p>Email isn&apos;t set up yet, so send this invitation link yourself. It works once and expires in 7 days. You won&apos;t see it again.</p>
-    <input readOnly value={invite} aria-label="Invitation link" className={inputClass} onFocus={(e) => e.target.select()} />
-    <div className="flex justify-end gap-2"><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(invite); toast.success("Link copied"); } catch { toast.error("Select the link and copy it by hand."); } }}>Copy link</Button><Button onClick={() => { setInvite(null); onDone?.(); }}>Done</Button></div>
+  if (shownOnce) return <div className="space-y-4">
+    <p>{spec.reveal?.note ?? "Email isn't set up yet, so send this invitation link yourself. It works once and expires in 7 days. You won't see it again."}</p>
+    <input readOnly value={shownOnce} aria-label={spec.reveal?.label ?? "Invitation link"} className={inputClass} onFocus={(e) => e.target.select()} />
+    <div className="flex justify-end gap-2"><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(shownOnce); toast.success("Link copied"); } catch { toast.error("Select the link and copy it by hand."); } }}>Copy link</Button><Button onClick={() => { setShownOnce(null); onDone?.(); }}>Done</Button></div>
   </div>;
   const loose = Object.entries(errors).filter(([k]) => !spec.fields.some((f) => key(f.name) === k)).map(([, e]) => e?.message);
   const banner = m.error && !Object.keys((m.error as CallError).fields ?? {}).some((k) => spec.fields.some((f) => f.name === k)) ? m.error.message : loose[0];

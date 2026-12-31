@@ -2,7 +2,7 @@
 import type { z } from "zod";
 import { config, urlOn } from "../config";
 import { encryptSecret, newToken, tokenHash } from "../crypto";
-import type { Tx } from "../db";
+import type { Row, Tx } from "../db";
 import { ApiError, notFound } from "../errors";
 import type * as S from "../shared";
 import { placeCall } from "../voice/twilio";
@@ -28,7 +28,7 @@ export async function overview(tx: Tx, orgId: string) {
     await tx.q("select * from app.usable_voice_connections($1)", [orgId]),
   ];
   const at = await home(tx, orgId);
-  return { agents, numbers: numbers.map((n) => ({ ...n, ...(n.carrier === "twilio" ? { webhookUrl: `${at}/voice/twilio/${n.id}/incoming` } : {}) })), consents, connections, builtin: !!config().SPEECH_URL };
+  return { agents, numbers: numbers.map((n): Row => ({ ...n, ...(n.carrier === "twilio" ? { webhookUrl: `${at}/voice/twilio/${n.id}/incoming` } : {}) })), consents, connections, builtin: !!config().SPEECH_URL };
 }
 export async function calls(tx: Tx, orgId: string, before?: string) {
   await need(tx, orgId, "agents.read", "customer");
@@ -42,7 +42,7 @@ export async function stats(tx: Tx, orgId: string) {
     `select count(*)::int calls, count(*) filter (where turns > 0)::int answered, coalesce(sum(duration_seconds), 0)::int seconds, count(*) filter (where outcome in ('transferred', 'handoff'))::int transferred, avg(avg_reply_ms)::int reply_ms
      from voice_calls where org_id = $1 and created_at > now() - interval '30 days'`, [orgId]))!;
 }
-export async function call(tx: Tx, id: string) {
+export async function call(tx: Tx, id: string): Promise<Row & { transcript: Row[] }> {
   const c = await tx.one("select c.id, c.org_id, c.channel, c.direction, c.from_number, c.to_number, c.status, c.end_reason, c.outcome, c.duration_seconds, c.turns, c.avg_reply_ms, c.conversation_id, c.created_at, a.name agent from voice_calls c join ai_agents a on a.id = c.agent_id where c.id = $1", [id]);
   if (!c) throw notFound("That call");
   return { ...c, transcript: c.conversation_id ? await tx.q("select role, content, created_at from messages where conversation_id = $1 order by seq limit 500", [c.conversation_id]) : [] };
