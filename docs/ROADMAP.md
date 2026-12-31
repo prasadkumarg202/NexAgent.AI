@@ -54,7 +54,7 @@ Not in Phase 1: two-step sign-in, custom roles, support tickets, announcements, 
 | Search by meaning and by words, limited to one customer | ✅ | API, with stand-in embeddings. The real model is checked when the image is built |
 | Deleted documents are no longer used | ✅ | API, Browser |
 
-Not in Phase 2: tools and tool permissions (they arrive with the workflow builder in Phase 4), memory across separate chats, reading scanned PDFs, and storing originals outside the database. A customer can hold 500 documents and 300 MB.
+Not in Phase 2: tools and tool permissions (not built yet), memory across separate chats, reading scanned PDFs, and storing originals outside the database. A customer can hold 500 documents and 300 MB.
 
 ## Phase 3a: website chat
 
@@ -69,7 +69,7 @@ Not in Phase 2: tools and tool permissions (they arrive with the workflow builde
 | Queue for a person when the visitor asks, the agent asks or the AI fails, with an email alert | ✅ | API. Email not yet sent through a real server |
 | AI replies in the chat, from the customer's documents, with usage recorded once | ✅ | API, Browser, with a stand-in AI model |
 
-Not built: approval requests for refunds and other high-risk actions. They need agent tools, which come later.
+Approval requests for refunds and other high-risk actions are a workflow step. The agent itself still can only talk.
 
 ## Branding, domains and billing
 
@@ -105,11 +105,30 @@ How to set it up, and what is free: [VOICE.md](VOICE.md).
 
 Not built: call recording, AI summaries and mood, bookings and CRM updates in a call, Exotel outbound calls and transfer, MyOperator and SIP, voicemail detection, and speech cost in reports.
 
+## CRM and workflows
+
+How it works, and how to call it from other systems: [WORKFLOWS.md](WORKFLOWS.md).
+
+| Feature | Status | Tested by |
+| --- | --- | --- |
+| Contacts with tags, own fields, notes, chats and a history that nobody can edit | ✅ | API, Browser |
+| Leads in a pipeline with score, value and owner. Follow-ups with an email when due | ✅ | API, Browser. Email not yet sent through a real server |
+| Appointments. One person can't be booked twice at the same time | ✅ | API, Browser |
+| CSV import that never overwrites, and export safe to open in a spreadsheet | ✅ | API, Browser. Export by API only |
+| Contacts added from chats, and optional AI notes | ✅ | API, with a stand-in AI model |
+| Visual builder with branches, repeats, waits, retries and error paths | ✅ | API, Browser |
+| Starts: message, quiet chat, ended call, lead, stage change, appointment, schedule, webhook | ✅ | API. Lead and webhook also in Browser. WhatsApp and email start working with those channels |
+| Steps: AI, knowledge search, reply, pass to a person, tell the team, save and update leads, book, follow up, approval, call another system | ✅ | API. Some in Browser |
+| Versions, tests without side effects, run history, stop, run again | ✅ | API, Browser. Copying a version back, stop and run again by API only |
+| One customer can't reach another's contacts, workflows or runs | ✅ | API |
+
+Not built: WhatsApp templates and first messages to a new person (they follow the WhatsApp and email release), agents that book or change records by themselves during a chat, Google and Outlook calendars, a public booking page, and sending an email to a contact.
+
 ## Next phases
 
 | Phase | Contents | Done when |
 | --- | --- | --- |
 | 3b. Channels | WhatsApp and email, each its own release | Signed webhooks tested, and repeats ignored |
-| 4. Automation | CRM, appointments, our own workflow builder, webhooks | A lead from a chat moves through the pipeline |
+| 4b. More automation | Agent tools, WhatsApp template and email steps, calendars | An agent books a visit in a chat, within its permissions |
 | 5b. More billing | Cashfree, Stripe, mandates, coupons, credit notes | A verified payment renews a plan once, even if the webhook repeats |
 | 6. Growth | Template marketplace, analytics, reports, developer API, two-step sign-in | Set when Phase 5 ends |

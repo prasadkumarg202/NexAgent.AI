@@ -2,6 +2,8 @@
 import { z } from "zod";
 export * from "./shared-chat";
 export * from "./shared-voice";
+export * from "./shared-crm";
+export * from "./shared-workflows";
 
 export * from "./agents";
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.").max(254));
