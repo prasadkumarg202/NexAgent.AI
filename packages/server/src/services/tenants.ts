@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Tx } from "../db";
+import { asUser, type Tx } from "../db";
 import { config, urlOn } from "../config";
 import { newToken, tokenHash } from "../crypto";
 import { ApiError, conflict, forbidden, notFound } from "../errors";
@@ -10,6 +10,13 @@ import { queueEmail } from "./email";
 import { assignPlan } from "./billing";
 
 export interface Ctx { tx: Tx; user: User; ip: string; /** Runs once the transaction has committed. */ after(fn: () => void): void }
+/** One transaction for a signed-in user. What `after` was given runs once it has committed. */
+export async function inTx<T>(user: User, ip: string, run: (c: Ctx) => Promise<T>): Promise<T> {
+  const later: (() => void)[] = [];
+  const out = await asUser(user.id, (tx) => run({ tx, user, ip, after: (fn) => later.push(fn) }));
+  for (const fn of later) fn();
+  return out;
+}
 export interface Org { id: string; type: OrgType; parent_id: string | null; name: string; slug: string; status: "active" | "suspended"; created_at: Date }
 
 export const audit = (c: Ctx, orgId: string, action: string, target: [string, string], details: object = {}) =>

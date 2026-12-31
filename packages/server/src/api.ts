@@ -32,12 +32,7 @@ function open<B extends z.ZodType | undefined>(method: string, path: string, sum
 }
 /** Signed-in route. The handler runs in one transaction, limited by RLS to what the user may reach. */
 function user<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (c: T.Ctx, r: Req, body: Out<B>) => Promise<unknown>) {
-  routes.push({ method, path, summary, public: false, body, run: async (r, b, u) => {
-    const later: (() => void)[] = [];
-    const out = await asUser(u.id, (tx) => run({ tx, user: u, ip: r.meta.ip, after: (fn) => later.push(fn) }, r, b));
-    for (const fn of later) fn();
-    return out;
-  } });
+  routes.push({ method, path, summary, public: false, body, run: (r, b, u) => T.inTx(u, r.meta.ip, (c) => run(c, r, b)) });
 }
 export type Open = typeof open; export type SignedIn = typeof user;
 /** Signed-in route that manages its own transactions, for work that waits on other services. */
@@ -191,7 +186,7 @@ custom("PUT", "/knowledge/:id/files", "Upload a document as the raw request body
   await limit("upload", u.id, 300, 3600);
   await asUser(u.id, (tx) => K.get(tx, r.params.id!)); // refuse before reading a large body
   const bytes = await readBody(r.req, K.MAX_FILE, "Use a file under 10 MB.");
-  return asUser(u.id, (tx) => K.addFile({ tx, user: u, ip: r.meta.ip }, r.params.id!, r.query.get("name") ?? "", bytes));
+  return T.inTx(u, r.meta.ip, (c) => K.addFile(c, r.params.id!, r.query.get("name") ?? "", bytes));
 });
 custom("POST", "/knowledge/:id/search", "See what an agent would find for a question", S.SearchKnowledge, (r, b, u) => K.test(u, r.params.id!, b.q));
 user("POST", "/documents/:id/reprocess", "Read a document or website again", undefined, (c, r) => K.reprocess(c, r.params.id!));
