@@ -6,10 +6,16 @@ const schema = z.object({
   PLATFORM_NAME: z.string().default("NexAgent AI"),
   DATABASE_URL_APP: z.string().min(1),
   DATABASE_URL_AUTH: z.string().min(1),
+  DATABASE_URL_RUNTIME: z.string().min(1),
+  /** 32 random bytes in base64. Encrypts AI keys and channel credentials. Losing it means entering them all again. */
+  SECRETS_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes in base64"),
   REDIS_URL: z.string().min(1),
   /** Set only when a proxy you control always overwrites this header. */
   CLIENT_IP_HEADER: z.string().default("x-forwarded-for"),
   SMTP_URL: z.string().optional(),
+  /** The Python service that reads documents and makes embeddings. Without it, search uses words only. */
+  AI_SERVICE_URL: z.url().optional(),
+  AI_SERVICE_TOKEN: z.string().optional(),
 });
 export type Config = z.infer<typeof schema>;
 

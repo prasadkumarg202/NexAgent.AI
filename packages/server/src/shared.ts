@@ -1,6 +1,7 @@
 // Validation and types used by both the API and the browser. No server imports here.
 import { z } from "zod";
 
+export * from "./agents";
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.").max(254));
 const password = z.string().min(12, "Use at least 12 characters.").max(128);
 const name = z.string().trim().min(2, "Enter at least 2 characters.").max(120);

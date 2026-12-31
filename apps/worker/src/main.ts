@@ -1,9 +1,10 @@
 import { writeFileSync } from "node:fs";
 import nodemailer from "nodemailer";
 import pg from "pg";
+import { processDocument } from "./documents";
 import { advanceSubscriptions, cleanUp, sendMail } from "./jobs";
 
-const { DATABASE_URL_WORKER, SMTP_URL, MAIL_FROM } = process.env;
+const { DATABASE_URL_WORKER, SMTP_URL, MAIL_FROM, AI_SERVICE_URL, AI_SERVICE_TOKEN } = process.env;
 if (!DATABASE_URL_WORKER) throw new Error("DATABASE_URL_WORKER is not set");
 if (SMTP_URL && !MAIL_FROM) throw new Error("MAIL_FROM is not set");
 const db = new pg.Pool({ connectionString: DATABASE_URL_WORKER, max: 4 });
@@ -26,6 +27,8 @@ function every(name: string, ms: number, job: () => Promise<unknown>) {
 }
 every("subscriptions", 60_000, () => advanceSubscriptions(db));
 if (smtp) every("mail", 5_000, () => sendMail(db, (m) => smtp.sendMail({ from: { name: m.fromName ?? "", address: MAIL_FROM! }, to: m.to, replyTo: m.replyTo ?? undefined, subject: m.subject, text: m.text })));
+if (AI_SERVICE_URL && AI_SERVICE_TOKEN) every("documents", 3_000, async () => { while (!stopping && await processDocument(db, { url: AI_SERVICE_URL, token: AI_SERVICE_TOKEN })); });
+else log("warn", "AI_SERVICE_URL is not set. Uploaded documents stay queued.");
 every("cleanup", 3_600_000, () => cleanUp(db));
 
 for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, async () => { stopping = true; timers.forEach(clearTimeout); await Promise.allSettled(running); await db.end(); process.exit(0); });

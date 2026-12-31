@@ -1,6 +1,10 @@
 # Deployment on a Hostinger VPS
 
-Suggested size: 2 CPU cores and 8 GB of memory, with n8n on the same server. Running Ollama in Phase 2 needs more.
+Suggested size: 2 CPU cores and 8 GB of memory, with n8n on the same server. The document service uses up to 2 GB while reading. Ollama is optional, needs about 8 GB more, and is slow without a graphics card.
+
+**Updating from Phase 1:** add `DB_RUNTIME_PASSWORD` and `AI_SERVICE_TOKEN` (each `openssl rand -hex 24`) and `SECRETS_KEY` (`openssl rand -base64 32`) to `.env` first.
+
+**AI models:** sign in as Super Admin, open AI models and connect a provider. For Ollama, set `COMPOSE_PROFILES=ollama` in `.env`, start it, run `docker compose exec ollama ollama pull MODEL`, then connect it with the address `http://ollama:11434/v1`.
 
 ## 1. Before you start
 

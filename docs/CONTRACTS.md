@@ -1,0 +1,44 @@
+# Contracts between modules
+
+Settled so that several people can build at once. Change one only by telling whoever depends on it.
+
+## Ownership and migration numbers
+
+| Module | Owns | Migrations |
+| --- | --- | --- |
+| Agents (Phase 2) | `ai_providers`, `ai_models`, `ai_agents`, `agent_versions`, `knowledge_*`, `document_chunks` | 0003 to 0009 |
+| Website chat | `conversations`, `messages`, notes, handoffs, widget settings | 0010 to 0019 |
+| Branding and billing | `usage_records`, invoices, credits, domains, and `services/billing.ts` | 0020 to 0029 |
+| Voice | `voice_*` | 0030 to 0039 |
+
+A migration may use objects from a lower number only. SQL functions called from application code can come in any order.
+
+## Database access
+
+| Helper | Who it is for |
+| --- | --- |
+| `asUser(userId, fn)` | Signed-in people. Policies use `app.org_ids('permission')` |
+| `asTenant(orgId, fn)` | Visitors, callers and jobs for one customer. Role `agentops_runtime`, policies use `org_id = (select app.tenant_id())` |
+
+Work out `orgId` on the server, for example from the agent's row or a verified webhook. `app.tenant_id()` is null while the customer or its agency is suspended, so nothing is returned. Every new table needs `org_id`, RLS switched on, and policies for the roles that use it. A test fails if RLS is missing.
+
+New permissions: `agents.read`, `agents.write`, `providers.write`. Use `agents.read` to view conversations.
+
+## Agents
+
+`ai_agents (id, org_id, name, type, status, draft, published_version_id, deleted_at)`. `org_id` is the customer. `status` is `draft`, `published` or `paused`. Foreign keys can use `(id, org_id)`.
+
+Call `streamAgent` or `runAgent` from `packages/server/src/services/agent-runner.ts`. Its types are the contract. Neither needs a user, and neither may be called inside a transaction. The runner checks the allowance, records usage and tries fallback models. The channel checks its own rate limits and doesn't call while a person has taken over.
+
+## Usage
+
+Billing provides these, granted to `agentops_app` and `agentops_runtime`. For the runtime role, `customer_id` must equal `app.tenant_id()`.
+
+- `app.check_allowance(customer_id, voice)` returns `(allowed, reason)`
+- `app.record_usage(customer_id, event_key, source, agent_id, conversation_id, provider, model, messages, input_tokens, output_tokens, embedding_tokens, voice_seconds, cost_usd_micros)`
+
+The runner uses the event key `reply:<messageId>`. A failed AI call records nothing.
+
+## Secrets
+
+`encryptSecret(orgId, text)` and `decryptSecret(orgId, stored)` in `crypto.ts`, with `SECRETS_KEY` from the environment.
