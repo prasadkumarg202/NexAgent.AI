@@ -74,7 +74,7 @@ describe("a call", () => {
     await t.utter(); await wait(250); await t.call.hangUp();
     expect(t.log).toEqual(["agent:Hello there.", "caller:When do you open?", "agent:Sure. We open at nine."]);
     expect(t.histories).toEqual([["user:When do you open?"]]);
-    expect(t.summary).toMatchObject({ reason: "caller_hung_up", turns: 1, handoff: null, ttsCharacters: 33 }); expect(t.summary!.avgReplyMs).toBeLessThan(200); expect(t.closed).toBe(1);
+    expect(t.summary).toMatchObject({ reason: "caller_hung_up", turns: 1, handoff: null, ttsCharacters: 33 }); expect(t.summary!.avgReplyMs).toBeGreaterThanOrEqual(300); expect(t.summary!.avgReplyMs).toBeLessThan(500); expect(t.closed).toBe(1);
     expect(t.sent.every((n) => n % 160 === 0)).toBe(true);
   });
   it("stops at once when interrupted, and stores only what was heard", async () => {

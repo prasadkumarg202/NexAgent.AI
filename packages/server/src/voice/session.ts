@@ -103,7 +103,7 @@ export class CallSession {
     this.vad.strict = this.player.busy;
     for (const e of this.vad.push(pcm)) {
       if (e.type === "start") { this.talking = true; this.player.pause(); }
-      else { this.talking = false; this.pending++; const at = Date.now(); this.hearing = this.hearing.then(() => this.heard(e.audio, at)).finally(() => { this.pending--; this.refresh(); }); }
+      else { this.talking = false; this.pending++; const at = Date.now() - this.d.endSilenceMs; this.hearing = this.hearing.then(() => this.heard(e.audio, at)).finally(() => { this.pending--; this.refresh(); }); }
       this.refresh();
     }
   }

@@ -1,10 +1,11 @@
 // Voice against the real database, HTTP and WebSockets. The agent, speech providers and Twilio's API are stand-ins.
-import { createServer, type Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { Redis } from "ioredis";
 import WebSocket from "ws";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { closeStaleCalls } from "../../../apps/worker/src/jobs";
 import type { AgentEvent, AgentRequest, AgentResult } from "../src/services/agent-runner";
 const runner = vi.hoisted(() => ({ reply: {} as Partial<AgentResult>, calls: [] as AgentRequest[] }));
 vi.mock("../src/services/agent-runner", () => ({
@@ -206,5 +207,23 @@ describe("Exotel", () => {
     const twice = await peer("/voice/exotel", auth(n.id, u.password)); twice.ws.send(JSON.stringify(start)); expect(await twice.closed).toBe(1008);
     p.ws.send(JSON.stringify({ event: "stop", stream_sid: "s1", stop: { call_sid: "exo-1" } })); await p.closed; const r = await one("select * from voice_calls where provider_call_id='exo-1'"); expect(r).toMatchObject({ status: "completed", outcome: "no_reply", turns: 0 });
     await ok("DELETE", `/voice-numbers/${n.id}`, A.boss); await expect(peer("/voice/exotel", auth(n.id, u.password))).rejects.toThrow("401");
+  });
+});
+
+describe("an agency's own domain", () => {
+  it("shows its phone address on that domain, and accepts Twilio there", async () => {
+    await owner.query("insert into custom_domains (org_id, hostname, kind, token, status, verified_at) select parent_id, 'calls.coastal.test', 'portal', 'x', 'verified', now() from organizations where id = $1", [A.org]);
+    const n = (await ok("GET", `/orgs/${A.org}/voice`, A.boss)).numbers.find((x: any) => x.id === A.number), host = "calls.coastal.test" + H.replace(/^https?:\/\/[^:/]*/, ""), at = H.split("//")[0] + "//" + host, path = `/voice/twilio/${A.number}/incoming`; expect(n.webhookUrl).toBe(at + path);
+    const send = (signed: string) => new Promise<{ status: number; body: string }>((done) => { const f = { AccountSid: SID, CallSid: newSid(), From: "+919876543210" }, r = request({ port, path, method: "POST", headers: { host, "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": twilioSignature(TOKEN, signed + path, f) } }, async (x) => { let body = ""; for await (const c of x) body += c; done({ status: x.statusCode!, body }); }); r.end(new URLSearchParams(f).toString()); });
+    const good = await send(at); expect(good.body).toContain(host + "/voice/twilio/stream"); expect((await send("https://other.test")).status).toBe(403);
+  });
+});
+
+describe("clean-up", () => {
+  it("closes calls that were lost and leaves the rest", async () => {
+    const add = async (status: string, age: string) => (await owner.query(`insert into voice_calls (org_id, agent_id, channel, direction, status, created_at, started_at) values ($1,$2,'browser','inbound',$3, now() - $4::interval, case when $3 = 'in_progress' then now() - $4::interval end) returning id`, [A.org, A.agent, status, age])).rows[0].id as string;
+    const old = [await add("ringing", "11 minutes"), await add("in_progress", "3 hours")], live = [await add("ringing", "5 minutes"), await add("in_progress", "50 minutes")], w = new pg.Pool({ connectionString: process.env.DATABASE_URL_WORKER });
+    await closeStaleCalls(w); await w.end();
+    for (const id of old) expect(await row(id)).toMatchObject({ status: "failed", end_reason: "lost" }); for (const id of live) expect((await row(id)).ended_at).toBeNull();
   });
 });

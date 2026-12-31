@@ -91,6 +91,20 @@ erDiagram
 
 An agent's settings, with the ids of its models and knowledge bases, are one JSON value in the draft and in each version, so an old version can always be read back whole. Each chunk holds its own 384-number embedding. Search is exact inside one customer: it is fast at this size and never misses a match, which a shared approximate index can.
 
+## Voice
+
+```mermaid
+erDiagram
+  organizations ||--o{ voice_connections : "speech and phone keys (any level)"
+  ai_agents ||--o| voice_settings : "speaks with"
+  ai_agents ||--o{ voice_numbers : answers
+  customer ||--o{ voice_consents : records
+  ai_agents ||--o{ voice_calls : takes
+  voice_numbers ||--o{ voice_calls : carries
+  voice_consents ||--o{ voice_calls : allows
+  conversations ||--o| voice_calls : "transcript of"
+```
+
 ## Planned
 
 ```mermaid
@@ -98,7 +112,6 @@ erDiagram
   messages ||--o{ usage_records : costs
   customer ||--o{ channel_connections : connects
   channel_connections ||--o| whatsapp_accounts : is
-  channel_connections ||--o| voice_numbers : is
   customer ||--o{ workflow_definitions : owns
   workflow_definitions ||--o{ workflow_executions : runs
   customer ||--o{ crm_contacts : owns
