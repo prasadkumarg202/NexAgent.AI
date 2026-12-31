@@ -4,20 +4,23 @@
 // Steps that reach outside are marked as started first. If a worker dies in the middle, AI and searches are simply asked again,
 // but a request that may already have changed another system is not repeated: the step fails and says so.
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { asTenant, type Row, type Tx } from "../db";
 import { config } from "../config";
 import { decryptSecret } from "../crypto";
 import { ApiError, fromDb } from "../errors";
 import { callOut } from "../net";
-import { canFail, fieldOn, givesOf, nameOf, spec, type Graph, type GraphNode, type Stage } from "../shared";
+import { canFail, fieldOn, givesOf, nameOf, cleanPhone, spec, type Graph, type GraphNode, type Stage } from "../shared";
+import { openConversation } from "../channels/store";
 import { parseWhen } from "../time";
+import { templateText } from "./channels";
 import { complete, readJson } from "./ai-complete";
 import { announce, askForPerson } from "./conversations";
 import * as crm from "./crm";
 import { embedQuery, search } from "./knowledge";
 
 export const LEASE_SECONDS = 360;
-const MAX_STEPS = 500, MAX_ITEMS = 100, MAX_STATE = 400_000, MAX_NOTICES = 200, UNIT = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 } as Record<string, number>;
+const MAX_STEPS = 500, MAX_ITEMS = 100, MAX_STATE = 400_000, MAX_NOTICES = 200, MAX_SENDS = 500, UNIT = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 } as Record<string, number>;
 type Vars = Record<string, any>;
 interface State { next: string | null; loops: { node: string; items: unknown[]; i: number }[]; vars: Vars; tries: number }
 interface Run { id: string; org_id: string; workflow_id: string; test: boolean; depth: number; trigger_type: string; state: State; steps_done: number; graph: Graph }
@@ -82,6 +85,18 @@ const tagList = (s: string) => s.split(",").map((t) => t.trim().toLowerCase().sl
 const scoreOf = (s: string) => { const n = Math.round(num(s)); return Number.isFinite(n) ? Math.min(Math.max(n, 0), 100) : undefined; };
 const chatOf = async (e: Env) => { const c = await e.tx.one("select * from conversations where id::text = $1 for update", [e.vars.trigger.conversationId]); if (!c) throw new ApiError(404, "no_chat", "The chat doesn't exist any more."); return c as any; };
 
+/** Writes to someone who may not have a chat yet. The channel's trigger queues it together with this step, so it goes out once. */
+async function writeTo(e: Env, connectionId: string, to: string, text: string, template: object): Promise<Done> {
+  // Runs of one account take turns here, so several at once can't pass the daily limit together.
+  await e.tx.q("select pg_advisory_xact_lock(hashtextextended($1, 41))", [e.run.org_id]);
+  if ((await e.tx.one("select count(*) n from workflow_steps where org_id = $1 and node_type in ('send.whatsapp', 'send.email') and status = 'completed' and output->>'sent' = 'true' and not (output ? 'test') and started_at > now() - interval '1 day'", [e.run.org_id]))!.n >= MAX_SENDS) throw new ApiError(429, "too_many", `This account's workflows already wrote to ${MAX_SENDS} people today.`);
+  const c = e.vars.contact ?? {}, own = !!c.id && (c.phone === to || String(c.email ?? "").toLowerCase() === to);
+  const chat = await openConversation(e.tx, { connectionId, address: to, name: own ? c.name || null : null });
+  if (own) await e.tx.q("insert into crm_contact_visitors (visitor_id, contact_id, org_id) values ($1,$2,$3) on conflict do nothing", [chat.visitor_id, c.id, e.run.org_id]);
+  await e.tx.q("insert into messages (org_id, conversation_id, role, content, client_id, template) values ($1,$2,'agent',$3,$4,$5)", [e.run.org_id, chat.id, text, e.stepId, JSON.stringify(template)]);
+  return { output: { sent: true, to, text }, after: () => announce(chat as any) };
+}
+
 const inside: Record<string, (e: Env) => Promise<Done>> = {
   async reply(e) {
     const c = await chatOf(e);
@@ -94,6 +109,21 @@ const inside: Record<string, (e: Env) => Promise<Done>> = {
     if (c.status === "human" && !e.c.always) return { output: { sent: false, why: "A person has the chat." } };
     await e.tx.q("insert into messages (org_id, conversation_id, role, content, client_id) values ($1,$2,'agent',$3,$4)", [e.run.org_id, c.id, text, e.stepId]);
     return { output: { sent: true, text }, after: () => announce(c) };
+  },
+  async "send.whatsapp"(e) {
+    const to = cleanPhone(fill(e.c.to, e.vars)), t = await e.tx.one("select id, connection_id, variables from whatsapp_templates where id::text = $1", [e.c.templateId]);
+    if (!/^\+\d{8,15}$/.test(to)) throw new ApiError(422, "no_phone", "There is no full phone number to write to.");
+    if (!t) throw new ApiError(404, "no_template", "The chosen template doesn't exist any more.");
+    const given = new Map((e.c.blanks as { name: string; value: string }[] ?? []).map((b) => [b.name, b.value])), params = (t.variables as string[]).map((v) => fill(given.get(v), e.vars).replace(/\s+/g, " ").trim().slice(0, 1000));
+    if (params.some((p) => !p)) throw new ApiError(422, "empty", "A blank in the template has no value, and WhatsApp refuses that.");
+    return writeTo(e, t.connection_id, to, await templateText(e.tx, t.connection_id, t.id, params), { id: t.id, params });
+  },
+  async "send.email"(e) {
+    const to = fill(e.c.to, e.vars).trim().toLowerCase(), subject = fill(e.c.subject, e.vars).replace(/\s+/g, " ").trim().slice(0, 300), text = fill(e.c.text, e.vars).trim().slice(0, 4000);
+    if (!z.email().max(254).safeParse(to).success) throw new ApiError(422, "no_email", "There is no email address to write to.");
+    if (!subject || !text) throw new ApiError(422, "empty", "The subject or the message is empty.");
+    if (!await e.tx.one("select 1 from channel_connections where id::text = $1 and kind = 'email'", [e.c.mailboxId])) throw new ApiError(404, "no_mailbox", "The chosen mailbox doesn't exist any more.");
+    return writeTo(e, e.c.mailboxId, to, text, { subject });
   },
   async handoff(e) { const c = await chatOf(e); await askForPerson(e.tx, c, "agent", fill(e.c.reason, e.vars) || "A workflow asked for a person."); return { output: {}, after: () => announce(c) }; },
   async notify(e) {
@@ -145,7 +175,7 @@ const inside: Record<string, (e: Env) => Promise<Done>> = {
 /** What a test shows in place of a step that would change something or contact someone. */
 function pretend(node: GraphNode, c: Record<string, any>, vars: Vars): Done {
   const would = Object.fromEntries(spec(node.type)!.fields.filter((f) => fieldOn(f, c) && f.kind !== "secret" && c[f.key] !== "" && c[f.key] != null).map((f) => [f.key, typeof c[f.key] === "string" ? fill(c[f.key], vars) : f.kind === "pairs" ? Object.fromEntries(c[f.key].map((p: any) => [p.name, typed(p.value, vars)])) : c[f.key]]));
-  const made: Record<string, unknown> = { reply: { sent: true }, "crm.save": { leadId: "test", isNew: true }, "crm.update": { changed: true }, "crm.appointment": { startsAt: would.startsAt }, http: { status: 200, body: {} }, approval: { decision: "approved", note: "" } };
+  const made: Record<string, unknown> = { reply: { sent: true }, "send.whatsapp": { sent: true }, "send.email": { sent: true }, "crm.save": { leadId: "test", isNew: true }, "crm.update": { changed: true }, "crm.appointment": { startsAt: would.startsAt }, http: { status: 200, body: {} }, approval: { decision: "approved", note: "" } };
   return { output: { ...(made[node.type] as object), test: true, would }, ...(node.type === "approval" ? { port: "approved" } : {}), ...(node.type === "crm.save" ? { set: { lead: { id: "test", title: would.title, stage: "new", score: would.score ?? null, summary: would.summary ?? "" } } } : {}) };
 }
 const safeInTest = (n: GraphNode, c: Record<string, any>) => ["if", "ai", "search"].includes(n.type) || (n.type === "http" && c.method === "GET");
