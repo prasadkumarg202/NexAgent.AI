@@ -20,6 +20,10 @@ const schema = z.object({
   /** The Python service that reads documents and makes embeddings. Without it, search uses words only. */
   AI_SERVICE_URL: z.url().optional(),
   AI_SERVICE_TOKEN: z.string().optional(),
+  /** Shared with Traefik, which reads the list of agency domains. Leave empty with Caddy. */
+  DOMAIN_CONFIG_TOKEN: z.string().min(16).optional(),
+  TRAEFIK_RESOLVER: z.string().default("letsencrypt"),
+  TRAEFIK_ENTRYPOINT: z.string().default("websecure"),
 });
 export type Config = z.infer<typeof schema>;
 
@@ -33,3 +37,9 @@ export function config(): Config {
   return (cached = r.data);
 }
 export const isSecure = () => config().APP_URL.startsWith("https://");
+/** The same site on another host name, keeping the scheme and port. */
+export function urlOn(host?: string | null) {
+  if (!host) return config().APP_URL.replace(/\/$/, "");
+  const u = new URL(config().APP_URL);
+  return `${u.protocol}//${host}${u.port ? ":" + u.port : ""}`;
+}

@@ -17,7 +17,7 @@ export AI_SERVICE_URL=http://127.0.0.1:$AIPORT AI_SERVICE_TOKEN=test-token-12345
 for _ in $(seq 60); do curl -sf --noproxy 127.0.0.1 "$AI_SERVICE_URL/health" >/dev/null && break; sleep 0.25; done
 H=127.0.0.1:$PGPORT/postgres
 export DATABASE_URL_OWNER=postgres://owner@$H DATABASE_URL_APP=postgres://agentops_app:t@$H DATABASE_URL_AUTH=postgres://agentops_auth:t@$H DATABASE_URL_WORKER=postgres://agentops_worker:t@$H DATABASE_URL_RUNTIME=postgres://agentops_runtime:t@$H
-export DB_APP_PASSWORD=t DB_AUTH_PASSWORD=t DB_WORKER_PASSWORD=t DB_RUNTIME_PASSWORD=t SECRETS_KEY=$(head -c 32 /dev/zero | base64) REDIS_URL=redis://127.0.0.1:$RPORT
+export DB_APP_PASSWORD=t DB_AUTH_PASSWORD=t DB_WORKER_PASSWORD=t DB_RUNTIME_PASSWORD=t DOMAIN_CONFIG_TOKEN=test-config-token-1 SECRETS_KEY=$(head -c 32 /dev/zero | base64) REDIS_URL=redis://127.0.0.1:$RPORT
 pnpm -s migrate
 ADMIN_EMAIL=root@example.com ADMIN_NAME="Root Admin" ADMIN_PASSWORD=correct-horse-battery pnpm -s create-admin
 "$@"

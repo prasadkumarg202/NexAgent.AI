@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Tx } from "../db";
-import { config } from "../config";
+import { config, urlOn } from "../config";
 import { newToken, tokenHash } from "../crypto";
 import { ApiError, conflict, forbidden, notFound } from "../errors";
 import { ROLES, type OrgType, type RoleKey } from "../shared";
@@ -34,6 +34,11 @@ export const workspaces = (tx: Tx, userId: string) =>
     `select o.id, o.type, o.name, o.slug, m.role_key from memberships m join organizations o on o.id = m.org_id
      where m.user_id = $1 and o.id in (select app.org_ids()) order by o.type, o.name`, [userId]);
 
+/** The address an account's people should see: the agency's own domain once verified, or the shared one. */
+export async function siteUrl(tx: Tx, orgId: string) {
+  return urlOn((await tx.one("select app.agency_host($1) h", [orgId]))?.h);
+}
+
 // ---- team
 export async function invite(c: Ctx, orgId: string, input: z.infer<typeof S.Invite>) {
   const org = await need(c.tx, orgId, "members.write");
@@ -51,7 +56,7 @@ export async function invite(c: Ctx, orgId: string, input: z.infer<typeof S.Invi
   // A customer's admin can't read the agency's row, so fall back to the public branding.
   const pub = org.type === "customer" && !b ? await c.tx.one("select display_name, support_email from app.public_branding($1)", [org.slug]) : undefined;
   const fromName = b?.email_sender_name ?? b?.display_name ?? b?.name ?? pub?.display_name ?? config().PLATFORM_NAME;
-  const url = `${config().APP_URL}/invite?token=${token}`;
+  const url = `${await siteUrl(c.tx, orgId)}/invite?token=${token}`;
   await queueEmail(c.tx, { orgId, to: input.email, fromName, replyTo: b?.support_email ?? pub?.support_email, subject: `You're invited to ${org.name}`,
     text: `${c.user.full_name} invited you to join ${org.name} as ${ROLES[input.role].name}.\n\nAccept the invitation:\n${url}\n\nThe link works once and expires in 7 days.` });
   await audit(c, orgId, "member.invited", ["invitation", inv!.id], { email: input.email, role: input.role });
