@@ -17,6 +17,7 @@ export function fromDb(e: any): ApiError | undefined {
   if (e?.code === "23505") {
     if (e.constraint === "organizations_slug_key") return new ApiError(409, "slug_taken", "That web address is already used.", { slug: "Already used. Try another." });
     if (e.constraint?.startsWith("payments_")) return conflict("duplicate_payment", "A payment with this reference is already recorded.");
+    if (e.constraint === "ai_models_provider_id_model_key") return new ApiError(409, "duplicate", "That model is already in the list.", { model: "Already in the list." });
     return conflict("duplicate", "That already exists.");
   }
   if (e?.code === "42501") return forbidden();

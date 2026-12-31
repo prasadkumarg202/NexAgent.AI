@@ -1,0 +1,9 @@
+fastapi==0.170.8
+uvicorn==0.*
+httpx==0.28.*
+fastembed==0.10.1
+pypdf==7.4.2
+python-docx==1.2.0
+openpyxl==3.1.5
+trafilatura==2.*
+defusedxml==0.7.1
