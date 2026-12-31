@@ -8,7 +8,8 @@ import type * as S from "../shared";
 import { runAgent, type AgentResult, type Channel } from "./agent-runner";
 import { audit, need, type Ctx } from "./tenants";
 
-const AI_TIMEOUT = 75_000, LOCK_SECONDS = 90, HISTORY = 30;
+// A model on a small server can need over a minute for its first word. The lock is short and renewed, so a restart frees it soon.
+const AI_TIMEOUT = 240_000, LOCK_SECONDS = 45, HISTORY = 30;
 interface Conv { id: string; org_id: string; agent_id: string; visitor_id: string | null; status: S.ConversationStatus; assigned_to: string | null; channel: Channel }
 
 const MESSAGE = `m.id, m.seq, m.role, m.content, m.author_name, m.sources, m.client_id, m.created_at, f.id file_id, f.name file_name, f.mime file_mime, f.size file_size
@@ -71,6 +72,7 @@ async function respond(who: Who, id: string) {
     const { c, messageId } = job;
     announce(c); // shows the typing dots
     let reply: Pick<AgentResult, "status" | "text" | "sources" | "handoff">, timer: NodeJS.Timeout | undefined;
+    const renew = setInterval(() => void asVisitor(who, (tx) => tx.q("update conversations set ai_lock_until = now() + make_interval(secs => $2) where id = $1 and ai_lock_until is not null", [id, LOCK_SECONDS])).catch(() => {}), LOCK_SECONDS * 400);
     try {
       const stop = new AbortController();
       reply = await Promise.race([
@@ -80,7 +82,7 @@ async function respond(who: Who, id: string) {
     } catch (e) {
       console.error(JSON.stringify({ level: "error", msg: "agent failed", conversationId: id, error: (e as Error).message }));
       reply = { status: "failed", text: "", sources: [], handoff: null };
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); clearInterval(renew); }
     await asVisitor(who, async (tx) => {
       const now = await tx.one<Conv>("select * from conversations where id = $1 for update", [id]);
       if (!now) return;

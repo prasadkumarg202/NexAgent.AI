@@ -4,9 +4,9 @@ import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRequest, AgentResult } from "../src/services/agent-runner";
 const runner = vi.hoisted(() => ({ run: null as unknown as (r: AgentRequest) => Promise<Partial<AgentResult>>, calls: [] as AgentRequest[] }));
-vi.mock("../src/services/agent-runner", () => ({
+vi.mock("../src/services/agent-runner", async (original) => ({
+  ...(await original<object>()),
   runAgent: async (r: AgentRequest) => { runner.calls.push(r); return { status: "answered", sources: [], handoff: null, usage: null, latencyMs: 1, ...(await runner.run(r)) }; },
-  streamAgent: () => { throw new Error("unused"); },
 }));
 import { asPublic, asTenant, asUser, asVisitor, chat, closeDb, closeEvents, closeRedis, handle, toHost, widget } from "../src/index";
 
