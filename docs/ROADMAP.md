@@ -43,7 +43,7 @@ Not in Phase 1: two-step sign-in, custom roles, support tickets, announcements, 
 
 | Feature | Status | Tested by |
 | --- | --- | --- |
-| Groq, OpenRouter, Gemini, DeepSeek, OpenAI, Claude, Ollama and any OpenAI-style service. Keys are checked, encrypted and never shown again | ✅ | API, with stand-ins for the providers. Not yet called with a real key |
+| Groq, OpenRouter, Gemini, DeepSeek, OpenAI, Claude, Ollama and any OpenAI-style service. Keys are checked, encrypted and never shown again | ✅ | API, with stand-ins. Ollama also tried by hand with a real model (qwen3:1.7b, 4 processor cores, 1 to 3 seconds a reply). The paid and free cloud services are not yet called with a real key |
 | Platform and agency providers shared with the accounts below them | ✅ | API, Browser |
 | Fallback between models, waiting limits, a pause after a rate limit. A failed reply costs nothing | ✅ | API |
 | Agents: 14 starting types, instructions, language, creativity, memory length, hours, handoff, hourly limit | ✅ | API, Browser |
