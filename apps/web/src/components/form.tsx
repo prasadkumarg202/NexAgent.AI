@@ -97,7 +97,7 @@ function ColorInput({ common, label, initial, onPick }: { common: any; label: st
   return <div className="flex gap-2"><input type="color" aria-label={`${label} picker`} value={/^#[0-9a-f]{6}$/i.test(c) ? c : "#000000"} onChange={(e) => { setC(e.target.value); onPick(e.target.value); }} className="h-10 w-12 shrink-0 rounded-md border border-field bg-card p-1" /><input {...rest} onChange={(e) => { setC(e.target.value); return onChange(e); }} className={cn(inputClass, "num")} /></div>;
 }
 
-const overlay = "fixed inset-0 z-40 bg-ink/45", box = "fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 overflow-y-auto rounded-lg bg-card p-6 shadow-xl";
+export const overlay = "fixed inset-0 z-40 bg-ink/45", box = "fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 overflow-y-auto rounded-lg bg-card p-6 shadow-xl";
 export function FormDialog({ label, title, note, spec, variant }: { label: string; title: string; note?: string; spec: FormSpec; variant?: ButtonVariant }) {
   const [open, setOpen] = useState(false);
   return <Dialog.Root open={open} onOpenChange={setOpen}><Dialog.Trigger asChild><Button variant={variant}>{label}</Button></Dialog.Trigger>

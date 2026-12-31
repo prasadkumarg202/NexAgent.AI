@@ -6,7 +6,7 @@ export default {
   outputFileTracingRoot: root,
   turbopack: { root },
   poweredByHeader: false,
-  serverExternalPackages: ["pg", "@node-rs/argon2", "ioredis"],
+  serverExternalPackages: ["pg", "@node-rs/argon2", "ioredis", "imapflow", "mailparser", "nodemailer"],
   headers: async () => [{ source: "/(.*)", headers: [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "same-origin" },

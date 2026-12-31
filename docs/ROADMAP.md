@@ -71,6 +71,24 @@ Not in Phase 2: tools and tool permissions (they arrive with the workflow builde
 
 Not built: approval requests for refunds and other high-risk actions. They need agent tools, which come later.
 
+## Phase 3b: WhatsApp and email
+
+Meta is a stand-in in every test, so nothing here has been tried with a real WhatsApp number yet. [Setup and limits](CHANNELS.md).
+
+| Feature | Status | Tested by |
+| --- | --- | --- |
+| Connect several WhatsApp numbers for each customer, through Meta's official API only | ✅ | API, Browser |
+| Signed webhooks, repeats ignored, delivery and read status in order | ✅ | API, Browser |
+| AI answers, handoff to a person, replies from the inbox | ✅ | API, Browser |
+| Approved templates: read from Meta, submit new ones, send. The 24-hour rule and STOP | ✅ | API, Browser |
+| Receive pictures and PDFs | ✅ | API |
+| Connect a mailbox, read new mail without changing it | ✅ | API, against a real Dovecot server. The connect form itself is only opened in the browser test |
+| Drafts that a person approves, edits or drops. Replies stay in the email thread | ✅ | API, with a stand-in mail server, Browser |
+| Sort email, mark urgent, close spam, find contact details | ✅ | API, with a stand-in AI model. How well real models sort is not measured |
+| Support tickets, opened by the AI or from any chat | ✅ | API, Browser |
+
+Not built: sending files, turning voice notes into text, Outlook and Microsoft 365, signing up to WhatsApp inside our dashboard, and copies in the mailbox's Sent folder.
+
 ## Branding, domains and billing
 
 | Feature | Status | Tested by |
@@ -92,7 +110,7 @@ Not built: Cashfree, Stripe, automatic card or UPI mandates, credit notes, coupo
 
 | Phase | Contents | Done when |
 | --- | --- | --- |
-| 3b. Channels | WhatsApp, then browser voice, phone voice and email, each its own release | Signed webhooks tested, and repeats ignored |
+| 3b. Channels | Browser voice and phone voice | Signed webhooks tested, and repeats ignored |
 | 4. Automation | CRM, appointments, our own workflow builder, webhooks | A lead from a chat moves through the pipeline |
 | 5b. More billing | Cashfree, Stripe, mandates, coupons, credit notes | A verified payment renews a plan once, even if the webhook repeats |
 | 6. Growth | Template marketplace, analytics, reports, developer API, two-step sign-in | Set when Phase 5 ends |

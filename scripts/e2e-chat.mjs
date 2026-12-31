@@ -85,7 +85,7 @@ try {
   assert.equal((await row("select page_url from visitors where name = 'Arjun Rao'")).page_url, `http://localhost:${site.address().port}/`, "page address carries its query");
 
   // A person takes over, and both sides see each other's messages without reloading.
-  await staff.getByRole("link", { name: "Inbox" }).click(); await staff.getByText("1 visitor is waiting for a person").waitFor();
+  await staff.getByRole("link", { name: "Inbox" }).click(); await staff.getByText("1 person is waiting for an answer from your team").waitFor();
   await staff.getByRole("button", { name: /Arjun Rao/ }).click(); await staff.getByText("The AI asked for a person: Wants a refund").waitFor(); await staff.getByRole("button", { name: "Take over" }).click();
   await chat.getByText("Priya joined the chat").waitFor();
   await staff.getByLabel("Your reply").fill("Yes, 11:30 is free. Shall I book it?"); await staff.getByLabel("Your reply").press("Enter");

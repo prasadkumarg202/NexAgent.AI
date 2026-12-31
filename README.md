@@ -30,7 +30,7 @@ pnpm openapi     # after changing a route
 | Folder | Contents |
 | --- | --- |
 | `apps/web` | Next.js screens, and the mount point for the API |
-| `apps/worker` | Background jobs: mail, subscription renewals, reading documents, clean-up |
+| `apps/worker` | Background jobs: mail, WhatsApp and mailboxes, subscription renewals, reading documents, clean-up |
 | `services/ai` | Python service that reads documents and web pages, and makes embeddings |
 | `packages/server` | All API routes, services and validation |
 | `db/migrations` | SQL, applied in order. Never edit one that has been applied |

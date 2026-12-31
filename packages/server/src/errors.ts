@@ -14,6 +14,12 @@ export function fromDb(e: any): ApiError | undefined {
     if (e.message === "no_subscription") return conflict("no_subscription", "This agency has no live subscription, so it can't add customers.");
     if (e.message === "too_little") return new ApiError(422, "too_little", "That is less than the amount due.", { amountMinor: "Less than the amount due." });
     if (e.message === "invoice_closed") return conflict("invoice_closed", "This invoice is already paid or cancelled.");
+    if (e.message === "window_closed") return conflict("window_closed", "More than 24 hours have passed since this person wrote, so WhatsApp only allows an approved template.");
+    if (e.message === "channel_off") return conflict("channel_off", "This channel is turned off or was removed, so nothing can be sent.");
+    if (e.message === "message_too_long") return new ApiError(422, "message_too_long", "WhatsApp messages can have up to 4,096 characters.");
+    if (e.message === "template_unusable") return conflict("template_unusable", "That template can't be sent. Refresh the templates and fill in every blank.");
+    if (e.message === "opted_out") return conflict("opted_out", "This person wrote STOP, so you can't start a message to them.");
+    if (e.message === "subject_needed") return new ApiError(422, "subject_needed", "The first email to someone needs a subject.");
     if (e.message === "last_admin") return conflict("last_admin", "An account needs at least one admin. Make someone else an admin first.");
   }
   if (e?.code === "23505") {
@@ -22,6 +28,7 @@ export function fromDb(e: any): ApiError | undefined {
     if (e.constraint === "custom_domains_one_holder") return conflict("domain_held", "Another account already uses this address. If it's yours, remove the old verification record first, then check again later.");
     if (e.constraint === "custom_domains_one_per_kind") return conflict("domain_kind", "You already have a working address of this kind. Remove it first.");
     if (e.constraint === "ai_models_provider_id_model_key") return new ApiError(409, "duplicate", "That model is already in the list.", { model: "Already in the list." });
+    if (e.constraint === "channel_connections_live_key") return conflict("already_connected", "This number or mailbox is already connected.");
     return conflict("duplicate", "That already exists.");
   }
   if (e?.code === "42501") return forbidden();

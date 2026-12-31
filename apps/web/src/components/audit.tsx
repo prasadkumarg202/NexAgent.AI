@@ -7,6 +7,8 @@ const WORDS: Record<string, string> = {
   "customer.created": "Created the customer", "customer.updated": "Edited the customer", "customer.active": "Activated the customer", "customer.suspended": "Suspended the customer", "member.invited": "Invited someone", "member.invite_revoked": "Withdrew an invitation", "member.joined": "Joined the team", "member.role_changed": "Changed a role", "member.removed": "Removed a team member",
   "plan.created": "Created a plan", "plan.updated": "Edited a plan", "subscription.started": "Started a plan", "subscription.plan_changed": "Changed the plan", "subscription.cancel_scheduled": "Scheduled a cancellation", "subscription.cancelled": "Cancelled the plan", "subscription.past_due": "Payment became due", "subscription.expired": "Plan expired", "subscription.renewed": "Plan renewed",
   "payment.recorded": "Recorded a payment", "branding.updated": "Changed branding", "branding.logo_uploaded": "Uploaded a logo", "branding.favicon_uploaded": "Uploaded a favicon",
+  "channel.connected": "Connected a channel", "channel.updated": "Changed a channel", "channel.removed": "Removed a channel", "channel.reconnected": "Checked a channel again", "channel.secret_replaced": "Replaced a channel's password", "channel.template_submitted": "Sent a template to Meta", "channel.chat_started": "Wrote to someone first",
+  "draft.approved": "Approved an AI reply", "draft.rejected": "Dropped an AI reply", "ticket.opened": "Opened a ticket", "ticket.updated": "Changed a ticket",
 };
 export async function Audit({ orgId, before }: { orgId: string; before?: string }) {
   const rows = await load((tx) => tenants.auditLog(tx, orgId, before && !Number.isNaN(Date.parse(before)) ? before : undefined));

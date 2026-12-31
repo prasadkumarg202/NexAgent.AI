@@ -12,6 +12,7 @@ import * as B from "./services/billing";
 import * as I from "./services/invoices";
 import * as D from "./services/domains";
 import { chatRoutes } from "./routes/chat";
+import { channelRoutes } from "./routes/channels";
 import * as A from "./services/agents";
 import * as K from "./services/knowledge";
 import * as P from "./services/providers";
@@ -38,6 +39,7 @@ export type Open = typeof open; export type SignedIn = typeof user;
 function custom<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (r: Req, body: Out<B>, u: auth.User) => Promise<unknown>) {
   routes.push({ method, path, summary, public: false, body, run });
 }
+export type Custom = typeof custom;
 
 // ---- sign-in
 open("POST", "/auth/login", "Sign in", S.Login, async (r, b) => signedIn(await auth.login(b, r.meta)));
@@ -197,6 +199,8 @@ user("GET", "/orgs/:id/audit", "Audit log, newest first", undefined, (c, r) => {
   return T.auditLog(c.tx, r.params.id!, before);
 });
 chatRoutes(open, user, readBody);
+channelRoutes(open, user, custom, readBody);
+routes.find((r) => r.method === "POST" && r.path === "/webhooks/whatsapp/:id")!.external = true;
 open("GET", "/health", "Database and Redis check", undefined, async () => {
   try { await Promise.all([asPublic((tx) => tx.q("select 1")), asAuth((tx) => tx.q("select 1")), redis().ping()]); return { ok: true }; }
   catch { throw new ApiError(503, "unhealthy", "A dependency is down."); }
