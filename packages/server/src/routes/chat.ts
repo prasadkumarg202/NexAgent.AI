@@ -20,8 +20,10 @@ function fileResponse(f: { name: string; mime: string; bytes: Buffer } | undefin
 export function chatRoutes(open: Open, user: SignedIn, readBody: (req: Request, max: number) => Promise<Buffer>) {
   // ---- website visitors. The token from "Start a chat" goes in the Authorization header.
   open("GET", "/widget/:id/config", "Public settings of a website chat", undefined, async (r) => {
-    const origin = r.req.headers.get("origin"), c = await W.configFor(r.params.id!, origin);
-    return Response.json(c, { headers: { "access-control-allow-origin": origin ?? "*", vary: "origin", "cache-control": "public, max-age=60" } });
+    // Readable from any site, so the button's script can say why it isn't showing. A refusal holds no settings.
+    const origin = r.req.headers.get("origin"), headers = { "access-control-allow-origin": origin ?? "*", vary: "origin" };
+    try { return Response.json(await W.configFor(r.params.id!, origin), { headers: { ...headers, "cache-control": "public, max-age=60" } }); }
+    catch (e) { if (e instanceof ApiError) return Response.json({ error: { code: e.code, message: e.message } }, { status: e.status, headers }); throw e; }
   });
   open("GET", "/widget/:id/avatar", "Picture shown in a website chat", undefined, async (r) => {
     if (!(await W.liveWidget(r.params.id!))) throw notFound("That image");

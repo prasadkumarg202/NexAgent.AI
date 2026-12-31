@@ -12,7 +12,8 @@ A line is ticked only when it is built and has a passing test. "Tested by" names
 | 4 | Agency creates a customer | ✅ | API, Browser |
 | 5 | Customer gets access | ✅ | API, Browser |
 | 6 to 9 | Customer creates an agent, picks a model, adds documents and tests it | Phase 2 | |
-| 10 to 14 | Agent goes on a website, a visitor chats, a person can take over | Phase 3 | |
+| 10, 11, 13, 14 | Agent goes on a website, a visitor writes, the chat shows in the inbox, a person takes over | ✅ | API, Browser |
+| 12 | The AI answers from the customer's documents | Waits for the agent runner in Phase 2. Until then every chat goes to a person | |
 | 15 to 18 | Usage is recorded, charged and reported | Usage in Phase 2, charges and reports in Phase 5 | |
 
 The website widget, usage charges and the usage report are part of the MVP, so they come before WhatsApp, voice and email.
@@ -36,12 +37,26 @@ The website widget, usage charges and the usage report are part of the MVP, so t
 
 Not in Phase 1: two-step sign-in, custom roles, support tickets, announcements, coupons, and per-customer limits in the screens. Per-customer limits are stored, and start to matter when agents send messages.
 
+## Phase 3a: website chat
+
+| Feature | Status | Tested by |
+| --- | --- | --- |
+| Install script, limited to the websites the customer lists | ✅ | API, Browser |
+| Colours, title, welcome message, pre-chat form, English, Hindi, Telugu and Tamil labels | ✅ | API, Browser. Telugu and Tamil wording not yet read by a native speaker |
+| Chat history for returning visitors, file upload, phone layout | ✅ | API, Browser |
+| Chat picture upload | Built | No automated test yet |
+| Inbox with live updates, search, priority, assignment and team notes | ✅ | API, Browser. Search has no automated test |
+| Take over, give back to the AI, close | ✅ | API, Browser |
+| Queue for a person when the visitor asks, the agent asks or the AI fails, with an email alert | ✅ | API. Email not yet sent through a real server |
+| AI replies in the chat | Waits for the agent runner | API, with a stand-in agent |
+
+Not built: approval requests for refunds and other high-risk actions. They need agent tools, which come later.
+
 ## Next phases
 
 | Phase | Contents | Done when |
 | --- | --- | --- |
 | 2. Agents | AI service, providers with encrypted keys and fallback, agent builder and versions, documents and retrieval, playground, conversations, usage records | A customer's agent answers from its own documents. Another tenant's documents are never retrieved. A failed AI call costs nothing |
-| 3a. Website | Chat widget, install script, live inbox, human takeover | MVP steps 10 to 14 pass in a browser |
 | 5a. MVP billing | Usage charges, limits, usage report | MVP steps 15 to 18 pass |
 | 3b. Channels | WhatsApp, then browser voice, phone voice and email, each its own release | Signed webhooks tested, and repeats ignored |
 | 4. Automation | CRM, appointments, our own workflow builder, webhooks | A lead from a chat moves through the pipeline |

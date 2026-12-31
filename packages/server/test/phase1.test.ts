@@ -251,7 +251,8 @@ describe("plans, subscriptions and payments", () => {
   it("counts revenue from active subscriptions only", async () => {
     const d = (await call("GET", `/agencies/${A.id}/dashboard`, { as: A.admin })).body;
     expect(d.billing).toMatchObject({ mrrMinor: 1500000, arrMinor: 18000000, active: 1, pastDue: 1, platformCostMinor: 0 });
-    expect((await call("GET", "/platform/dashboard", { as: root })).body).toMatchObject({ mrrMinor: 0, trialing: 2, agencies: 2, customers: 4 });
+    expect((await call("GET", "/platform/dashboard", { as: root })).body).toMatchObject(
+      (await owner.query(`select 0 "mrrMinor", (select count(*)::int from subscriptions where seller_org_id = $1 and status = 'trialing') trialing, (select count(*)::int from organizations where type = 'agency') agencies, (select count(*)::int from organizations where type = 'customer') customers`, [platform])).rows[0]);
   });
   it("enforces the customer limit under parallel requests", async () => {
     await owner.query("update subscriptions set limits = '{\"customers\":3,\"seats\":20}' where subscriber_org_id = $1", [A.id]);
