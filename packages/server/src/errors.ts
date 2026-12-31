@@ -11,6 +11,9 @@ export function fromDb(e: any): ApiError | undefined {
     if (e.message === "customer_limit") return conflict("customer_limit", "Your plan's customer limit is reached. Upgrade the plan to add more customers.");
     if (e.message === "seat_limit") return conflict("seat_limit", "This account's plan has no free seats. Upgrade the plan or remove a team member.");
     if (e.message === "agent_limit") return conflict("agent_limit", "This account's plan has no free agents. Upgrade the plan or delete an agent.");
+    if (e.message === "no_consent") return conflict("no_consent", "There is no live consent to call that number. Record it first.");
+    if (e.message === "voice_off") return conflict("voice_off", "Turn on voice for this agent first.");
+    if (e.message === "outside_hours") return conflict("outside_hours", "It's outside this agent's calling hours.");
     if (e.message === "no_subscription") return conflict("no_subscription", "This agency has no live subscription, so it can't add customers.");
     if (e.message === "too_little") return new ApiError(422, "too_little", "That is less than the amount due.", { amountMinor: "Less than the amount due." });
     if (e.message === "invoice_closed") return conflict("invoice_closed", "This invoice is already paid or cancelled.");
@@ -25,9 +28,11 @@ export function fromDb(e: any): ApiError | undefined {
   if (e?.code === "23505") {
     if (e.constraint === "organizations_slug_key") return new ApiError(409, "slug_taken", "That web address is already used.", { slug: "Already used. Try another." });
     if (e.constraint?.startsWith("payments_")) return conflict("duplicate_payment", "A payment with this reference is already recorded.");
+    if (e.constraint === "voice_numbers_live_key") return conflict("number_taken", "That phone number is already in use here.");
+    if (e.constraint === "voice_consents_live_key") return conflict("consent_exists", "Consent for that number is already recorded. Withdraw it first to replace it.");
+    if (e.constraint === "ai_models_provider_id_model_key") return new ApiError(409, "duplicate", "That model is already in the list.", { model: "Already in the list." });
     if (e.constraint === "custom_domains_one_holder") return conflict("domain_held", "Another account already uses this address. If it's yours, remove the old verification record first, then check again later.");
     if (e.constraint === "custom_domains_one_per_kind") return conflict("domain_kind", "You already have a working address of this kind. Remove it first.");
-    if (e.constraint === "ai_models_provider_id_model_key") return new ApiError(409, "duplicate", "That model is already in the list.", { model: "Already in the list." });
     if (e.constraint === "channel_connections_live_key") return conflict("already_connected", "This number or mailbox is already connected.");
     return conflict("duplicate", "That already exists.");
   }

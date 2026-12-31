@@ -9,6 +9,7 @@ const WORDS: Record<string, string> = {
   "payment.recorded": "Recorded a payment", "branding.updated": "Changed branding", "branding.logo_uploaded": "Uploaded a logo", "branding.favicon_uploaded": "Uploaded a favicon",
   "channel.connected": "Connected a channel", "channel.updated": "Changed a channel", "channel.removed": "Removed a channel", "channel.reconnected": "Checked a channel again", "channel.secret_replaced": "Replaced a channel's password", "channel.template_submitted": "Sent a template to Meta", "channel.chat_started": "Wrote to someone first",
   "draft.approved": "Approved an AI reply", "draft.rejected": "Dropped an AI reply", "ticket.opened": "Opened a ticket", "ticket.updated": "Changed a ticket",
+  "voice.settings_saved": "Changed voice settings", "voice.connection_added": "Added a voice connection", "voice.connection_removed": "Removed a voice connection", "voice.number_added": "Added a phone number", "voice.number_removed": "Removed a phone number", "voice.consent_recorded": "Recorded consent to be called", "voice.consent_withdrawn": "Withdrew consent to be called", "voice.call_started": "Called someone",
 };
 export async function Audit({ orgId, before }: { orgId: string; before?: string }) {
   const rows = await load((tx) => tenants.auditLog(tx, orgId, before && !Number.isNaN(Date.parse(before)) ? before : undefined));

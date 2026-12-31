@@ -4,7 +4,7 @@ import pg from "pg";
 import { checkDomains, processWebhooks, reconcile, runBilling, sendNotices } from "./billing";
 import { answersIdle, answerWaiting, forgetEvents, processEvents, readMailboxes, sendQueued } from "./channels";
 import { processDocument } from "./documents";
-import { advanceSubscriptions, cleanUp, sendMail } from "./jobs";
+import { advanceSubscriptions, cleanUp, closeStaleCalls, sendMail } from "./jobs";
 
 const { DATABASE_URL_WORKER, SMTP_URL, MAIL_FROM, APP_URL, PLATFORM_NAME = "NexAgent AI", SECRETS_KEY, AI_SERVICE_URL, AI_SERVICE_TOKEN } = process.env;
 if (!DATABASE_URL_WORKER) throw new Error("DATABASE_URL_WORKER is not set");
@@ -60,5 +60,6 @@ if (channels) {
   overlap("mailboxes", 5_000, 6, () => readMailboxes(db));
 } else log("warn", "DATABASE_URL_RUNTIME or REDIS_URL is not set. WhatsApp and email are off.");
 every("cleanup", 3_600_000, async () => { await cleanUp(db); await forgetEvents(db); });
+every("calls", 60_000, () => closeStaleCalls(db));
 
 for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, async () => { stopping = true; timers.forEach(clearTimeout); await Promise.allSettled(running); await Promise.race([answersIdle(), new Promise((r) => setTimeout(r, 8_000))]); await db.end(); process.exit(0); });

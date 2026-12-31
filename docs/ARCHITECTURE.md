@@ -62,11 +62,11 @@ n8n on Hostinger can run behind the scenes: our alerts, reports, CRM syncs and w
 
 | Part | Free option | Limit |
 | --- | --- | --- |
-| Speech to text | Whisper on Groq, or faster-whisper on the VPS | Groq free: [100 requests and 2 hours of audio a day](https://console.groq.com/docs/rate-limits) |
-| Text to speech | Piper or Kokoro on the VPS | Check each voice's licence and its Indian language support |
+| Speech to text | Whisper on Groq, or on the VPS | Groq free: [100 requests and 2 hours of audio a day](https://console.groq.com/docs/rate-limits) |
+| Text to speech | Kokoro on the VPS | English and Hindi. Other Indian languages need a paid provider |
 | Phone line | None | Phone numbers and minutes always cost money, from Exotel, Twilio, MyOperator or another SIP provider |
 
-Voice in the browser can be free and comes first. Phone calls follow through a provider adapter. Outbound calls need recorded consent and must follow India's TRAI rules.
+Calls run in their own process, `apps/voice`, so a web release doesn't cut them off. Twilio, Exotel and the browser each have a small adapter, and so does each speech provider. Setup, speed and limits are in [VOICE.md](VOICE.md).
 
 ## Money
 

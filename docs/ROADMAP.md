@@ -17,7 +17,7 @@ A line is ticked only when it is built and has a passing test. "Tested by" names
 | 9 | Customer tests the agent | ✅ | API, Browser, with stand-in models |
 | 10, 11, 13, 14 | Agent goes on a website, a visitor writes, the chat shows in the inbox, a person takes over | ✅ | API, Browser |
 | 12 | The AI answers from the customer's documents | ✅ | API, Browser, with a stand-in AI model |
-| 15 to 18 | Usage is recorded, charged and reported | ✅ Agent replies record it and obey the limits. Voice must call it | API, Browser |
+| 15 to 18 | Usage is recorded, charged and reported | ✅ Agent replies and calls record it and obey the limits | API, Browser |
 
 The website widget, usage charges and the usage report are part of the MVP, so they come before WhatsApp, voice and email.
 
@@ -106,11 +106,27 @@ Not built: sending files, turning voice notes into text, Outlook and Microsoft 3
 
 Not built: Cashfree, Stripe, automatic card or UPI mandates, credit notes, coupons, referral discounts, part-period refunds on a plan change, an agency's own mail server, custom email templates, and PDF files made on the server. An invoice prints to PDF from the browser.
 
+## Voice
+
+How to set it up, and what is free: [VOICE.md](VOICE.md).
+
+| Feature | Status | Tested by |
+| --- | --- | --- |
+| Spoken calls in the browser, with interruption, time limits and a transcript | ✅ | API, Browser. Also once with the real speech models. The AI model was a stand-in |
+| Free listening and speaking on our own server, English and Hindi | ✅ | By hand on 4 cores. CI builds the image and checks an English sentence |
+| Groq, OpenAI and Sarvam for speech, with our own server as the fallback | Built | Never called with a real key |
+| Twilio: answer, call out, pass to a person | ✅ | API, with signed stand-in requests. No real call yet |
+| Exotel: answer | ✅ | API, with a stand-in stream. No real call yet |
+| No outbound call without recorded consent, or outside calling hours | ✅ | API |
+| Voice minutes counted once, and stopped at the plan's limit | ✅ | API, Browser |
+| One customer can't reach another's calls, numbers or keys | ✅ | API |
+
+Not built: call recording, AI summaries and mood, bookings and CRM updates in a call, Exotel outbound calls and transfer, MyOperator and SIP, voicemail detection, and speech cost in reports.
+
 ## Next phases
 
 | Phase | Contents | Done when |
 | --- | --- | --- |
-| 3b. Channels | Browser voice and phone voice | Signed webhooks tested, and repeats ignored |
 | 4. Automation | CRM, appointments, our own workflow builder, webhooks | A lead from a chat moves through the pipeline |
 | 5b. More billing | Cashfree, Stripe, mandates, coupons, credit notes | A verified payment renews a plan once, even if the webhook repeats |
 | 6. Growth | Template marketplace, analytics, reports, developer API, two-step sign-in | Set when Phase 5 ends |

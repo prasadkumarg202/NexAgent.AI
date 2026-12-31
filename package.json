@@ -11,12 +11,12 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter @agentops/web lint",
     "test": "scripts/with-test-services.sh pnpm --filter @agentops/server test",
-    "test:e2e": "scripts/with-test-services.sh node scripts/e2e.mjs && scripts/with-test-services.sh node scripts/e2e-chat.mjs && scripts/with-test-services.sh node scripts/e2e-channels.mjs",
+    "test:e2e": "scripts/with-test-services.sh node scripts/e2e.mjs && scripts/with-test-services.sh node scripts/e2e-chat.mjs && scripts/with-test-services.sh node scripts/e2e-channels.mjs && scripts/with-test-services.sh node scripts/e2e-voice.mjs",
     "migrate": "tsx packages/server/src/cli/migrate.ts",
     "create-admin": "tsx packages/server/src/cli/create-admin.ts",
     "openapi": "tsx packages/server/src/cli/openapi.ts > docs/openapi.json",
     "build:web": "pnpm --filter @agentops/web build",
-    "build:services": "pnpm --filter @agentops/worker build && esbuild packages/server/src/cli/migrate.ts packages/server/src/cli/create-admin.ts --bundle --platform=node --format=esm --target=node22 --packages=external --out-extension:.js=.mjs --outdir=packages/server/dist"
+    "build:services": "pnpm --filter @agentops/worker --filter @agentops/voice build && esbuild packages/server/src/cli/migrate.ts packages/server/src/cli/create-admin.ts --bundle --platform=node --format=esm --target=node22 --packages=external --out-extension:.js=.mjs --outdir=packages/server/dist"
   },
   "devDependencies": {
     "tsx": "^4.23.18",

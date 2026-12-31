@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./shared": "./src/shared.ts"
+    "./shared": "./src/shared.ts",
+    "./voice-server": "./src/voice/server.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -19,6 +20,7 @@
     "mailparser": "^3.15.17",
     "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,6 +29,7 @@
     "@types/pg": "^8",
     "@types/smtp-server": "^3.5.13",
     "smtp-server": "^3.23.5",
+    "@types/ws": "^8.18.2",
     "vitest": "^5.1.2"
   }
 }

@@ -9,14 +9,15 @@ import * as S from "./shared";
 import * as auth from "./services/auth";
 import * as T from "./services/tenants";
 import * as B from "./services/billing";
-import * as I from "./services/invoices";
-import * as D from "./services/domains";
 import { chatRoutes } from "./routes/chat";
 import { channelRoutes } from "./routes/channels";
+import { voiceRoutes } from "./routes/voice";
 import * as A from "./services/agents";
 import * as K from "./services/knowledge";
 import * as P from "./services/providers";
 import { streamAgent } from "./services/agent-runner";
+import * as I from "./services/invoices";
+import * as D from "./services/domains";
 
 export const cookieName = () => (isSecure() ? "__Host-aos" : "aos");
 const cookie = (value: string, maxAge: number) => `${cookieName()}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isSecure() ? "; Secure" : ""}`;
@@ -201,6 +202,7 @@ user("GET", "/orgs/:id/audit", "Audit log, newest first", undefined, (c, r) => {
 chatRoutes(open, user, readBody);
 channelRoutes(open, user, custom, readBody);
 routes.find((r) => r.method === "POST" && r.path === "/webhooks/whatsapp/:id")!.external = true;
+voiceRoutes(user);
 open("GET", "/health", "Database and Redis check", undefined, async () => {
   try { await Promise.all([asPublic((tx) => tx.q("select 1")), asAuth((tx) => tx.q("select 1")), redis().ping()]); return { ok: true }; }
   catch { throw new ApiError(503, "unhealthy", "A dependency is down."); }
