@@ -17,6 +17,11 @@
 | Copies of backups kept off the server, and encrypted | Open. You set this up |
 | Two-step sign-in | Open. Recommended for Super Admins before real customers join |
 | AI key encryption, prompt-injection protection, tenant-safe retrieval | Phase 2 |
-| Webhook signatures | Phase 3 and 5 |
+| Razorpay webhooks checked by signature twice, and each payment counted once | ✅ |
+| Invoices, credits, payments and usage can only change through database functions, not by the app | ✅ |
+| Gateway keys encrypted, and never sent back to a browser | ✅ |
+| Only an account's own members can change where its money goes, not even the platform | ✅ |
+| A domain works only after its owner proves control, and stops three days after the proof is removed | ✅ |
+| Webhook signatures for WhatsApp and voice | With those channels |
 | Data export, deletion and retention for GDPR and India's DPDP Act | Open. Needed before real customer data. Have the privacy terms checked by a lawyer |
 | Independent security test | Open. Before launch |

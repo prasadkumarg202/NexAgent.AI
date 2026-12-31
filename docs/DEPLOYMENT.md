@@ -37,6 +37,26 @@ This also adds the three example plans. Change their prices under Plans.
 
 Keep a copy of `.env` somewhere safe and private. Settings are explained in `.env.example`.
 
+### Agencies' own domains
+
+- **Caddy:** nothing to do. It gets a certificate the first time someone opens a verified domain.
+- **Traefik:** add these to the `command` of the Traefik container, with the value of `DOMAIN_CONFIG_TOKEN` from `.env`, then restart it. The restart interrupts n8n for a few seconds.
+
+```yaml
+- --providers.http.endpoint=http://nexagent-web:3000/api/v1/proxy/traefik
+- --providers.http.headers.x-config-token=PASTE_DOMAIN_CONFIG_TOKEN
+```
+
+Set `TRAEFIK_RESOLVER` and `TRAEFIK_ENTRYPOINT` in `.env` to the names your Traefik uses. Agencies add their domain under Branding and see the DNS records to create. If the app's own domain is behind Cloudflare's orange cloud, agency domains won't verify, because the addresses won't match.
+
+### Razorpay
+
+Each seller connects its own account under **Getting paid**, including you, for payments from agencies. Start with test keys. The page shows the webhook address and events to set in Razorpay.
+
+### Updating from a version without billing
+
+Add `DOMAIN_CONFIG_TOKEN`, `TRAEFIK_RESOLVER` and `TRAEFIK_ENTRYPOINT` from `.env.example` to `.env`. Running plans are kept, and unpaid ones get an invoice within a minute.
+
 ## 3. Update and roll back
 
 ```sh

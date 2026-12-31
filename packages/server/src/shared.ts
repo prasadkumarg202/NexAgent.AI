@@ -37,7 +37,7 @@ export const NewCustomer = z.object({
 });
 export const EditCustomer = z.object({
   name: name.optional(), status: status.optional(), contactEmail: email.optional(), phone: z.string().trim().max(30).optional(), notes: z.string().trim().max(2000).optional(),
-  usageLimits: z.object({ messagesPerMonth: z.int().min(0).optional(), agents: z.int().min(0).optional() }).optional(),
+  usageLimits: z.object({ messagesPerMonth: z.int().min(0).nullable().optional(), agents: z.int().min(0).nullable().optional() }).optional(),
 });
 export const Invite = z.object({ email, role });
 export const EditMember = z.object({ role });
@@ -66,8 +66,9 @@ export const BillingProfile = z.object({
   legalName: name.max(160), address: z.string().trim().max(500),
   gstin: z.string().trim().toUpperCase().refine((v) => v === "" || validGstin(v), "This GSTIN isn't valid. Check each character.").transform((v) => v || null),
   stateCode: z.string().trim().refine((v) => v === "" || v in STATES, "Choose a state.").transform((v) => v || null),
-  taxBps: z.int().min(0).max(5000).nullable().transform((v) => v ?? 0), sacCode: z.string().trim().refine((v) => v === "" || /^\d{4,8}$/.test(v), "Use 4 to 8 digits.").transform((v) => v || null),
-  invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,3}$/, "Use 1 to 3 letters or numbers."),
+  // Left out by an account that only buys, which keeps whatever is saved.
+  taxBps: z.int().min(0).max(5000).nullable().transform((v) => v ?? 0).optional(), sacCode: z.string().trim().refine((v) => v === "" || /^\d{4,8}$/.test(v), "Use 4 to 8 digits.").transform((v) => v || null).optional(),
+  invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,3}$/, "Use 1 to 3 letters or numbers.").optional(),
 }).refine((p) => !p.taxBps || p.gstin, { path: ["taxBps"], message: "Add your GSTIN before charging GST." }).refine((p) => !p.gstin || !p.stateCode || p.gstin.slice(0, 2) === p.stateCode, { path: ["stateCode"], message: "The GSTIN belongs to another state." });
 export const Gateway = z.object({
   keyId: z.string().trim().regex(/^rzp_(test|live)_[A-Za-z0-9]{6,40}$/, "A Razorpay key ID starts with rzp_test_ or rzp_live_."),

@@ -124,15 +124,16 @@ export async function profile(tx: Tx, orgId: string) {
 }
 export async function saveProfile(c: Ctx, orgId: string, i: z.infer<typeof S.BillingProfile>) {
   await need(c.tx, orgId, "billing.pay");
+  const old = await profile(c.tx, orgId), keep = (v: unknown, k: string) => (v === undefined ? (old as Record<string, unknown>)[k] : v);
   await c.tx.q(`insert into billing_profiles (org_id, legal_name, address, gstin, state_code, tax_bps, sac_code, invoice_prefix) values ($1,$2,$3,$4,$5,$6,$7,$8)
     on conflict (org_id) do update set legal_name = excluded.legal_name, address = excluded.address, gstin = excluded.gstin, state_code = excluded.state_code, tax_bps = excluded.tax_bps, sac_code = excluded.sac_code, invoice_prefix = excluded.invoice_prefix`,
-    [orgId, i.legalName, i.address, i.gstin, i.gstin?.slice(0, 2) ?? i.stateCode, i.taxBps, i.sacCode, i.invoicePrefix]);
+    [orgId, i.legalName, i.address, i.gstin, i.gstin?.slice(0, 2) ?? i.stateCode, keep(i.taxBps, "tax_bps"), keep(i.sacCode, "sac_code"), keep(i.invoicePrefix, "invoice_prefix")]);
   await audit(c, orgId, "billing_profile.updated", ["organization", orgId], { gstin: i.gstin, taxBps: i.taxBps });
 }
 export async function gateway(tx: Tx, orgId: string) {
   await need(tx, orgId, "payments.setup");
   const g = await tx.one("select provider, key_id, is_active, updated_at from payment_gateways where org_id = $1", [orgId]);
-  return { gateway: g ? { provider: g.provider as string, keyId: g.key_id as string, live: g.key_id.startsWith("rzp_live_"), updatedAt: g.updated_at as Date } : null, webhookUrl: `${await siteUrl(tx, orgId)}/api/v1/webhooks/razorpay/${orgId}` };
+  return { gateway: g ? { provider: g.provider as string, keyId: g.key_id as string, active: g.is_active as boolean, live: g.key_id.startsWith("rzp_live_") as boolean, updatedAt: g.updated_at as Date } : null, webhookUrl: `${await siteUrl(tx, orgId)}/api/v1/webhooks/razorpay/${orgId}` };
 }
 export async function saveGateway(c: Ctx, orgId: string, i: z.infer<typeof S.Gateway>) {
   const o = await need(c.tx, orgId, "payments.setup");
