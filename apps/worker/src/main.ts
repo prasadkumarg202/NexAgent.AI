@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { clearRuns, closeDb, closeRedis, moveRuns, readChats, remindPeople, runSchedules, startRuns } from "@agentops/server/automation";
 import nodemailer from "nodemailer";
 import pg from "pg";
 import { checkDomains, processWebhooks, reconcile, runBilling, sendNotices } from "./billing";
@@ -21,7 +22,7 @@ if (!smtp) log("warn", "SMTP_URL is not set. Mail stays queued, and invitation l
 
 let stopping = false;
 const timers: NodeJS.Timeout[] = [];
-const running = new Set<Promise<void>>();
+const running = new Set<Promise<void>>(), busy = new Set<Promise<void>>();
 function every(name: string, ms: number, job: () => Promise<unknown>) {
   const tick = async () => {
     try { const r = await job(); if (r && Object.values(r).some(Boolean)) log("info", name, { result: r }); writeFileSync("/tmp/worker-alive", String(Date.now())); }
@@ -60,6 +61,15 @@ if (channels) {
   overlap("mailboxes", 5_000, 6, () => readMailboxes(db));
 } else log("warn", "DATABASE_URL_RUNTIME or REDIS_URL is not set. WhatsApp and email are off.");
 every("cleanup", 3_600_000, async () => { await cleanUp(db); await forgetEvents(db); });
+// Short waits, because someone may be waiting for a workflow's reply. Each job is one small query when there is nothing to do.
+if (process.env.DATABASE_URL_RUNTIME && process.env.REDIS_URL) {
+  every("workflow events", 1_000, () => startRuns(db).then((started) => ({ started })));
+  every("workflow runs", 500, async () => { if (!stopping) await moveRuns(db, busy); });
+  every("workflow schedules", 15_000, () => runSchedules(db).then((due) => ({ due })));
+  every("chats to CRM", 30_000, () => readChats(db).then((read) => ({ read })));
+  every("reminders", 60_000, () => remindPeople(db, site.appUrl).then((sent) => ({ sent })));
+  every("old runs", 3_600_000, () => clearRuns(db).then((removed) => ({ removed })));
+} else log("warn", "DATABASE_URL_RUNTIME or REDIS_URL is not set. Workflows don't run, and chats aren't read into the CRM.");
 every("calls", 60_000, () => closeStaleCalls(db));
 
-for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, async () => { stopping = true; timers.forEach(clearTimeout); await Promise.allSettled(running); await Promise.race([answersIdle(), new Promise((r) => setTimeout(r, 8_000))]); await db.end(); process.exit(0); });
+for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, async () => { stopping = true; timers.forEach(clearTimeout); await Promise.allSettled([...running, ...busy]); await Promise.race([answersIdle(), new Promise((r) => setTimeout(r, 8_000))]); await db.end(); await closeDb(); await closeRedis(); process.exit(0); });

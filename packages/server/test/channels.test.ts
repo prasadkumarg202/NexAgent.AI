@@ -15,6 +15,8 @@ import * as mail from "../src/channels/mail";
 import * as meta from "../src/channels/meta";
 import { receive } from "../src/channels/store";
 import { readAnswer, verified } from "../src/services/triage";
+import { moveRuns, startRuns } from "../src/services/workflow-dispatch";
+import { defaults, type NodeType } from "../src/index";
 import * as jobs from "../../../apps/worker/src/channels";
 
 const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL_OWNER }), work = new pg.Pool({ connectionString: process.env.DATABASE_URL_WORKER });
@@ -270,6 +272,19 @@ describe("workflows and isolation", () => {
     expect(await code(put(A.org, c.id, "x".repeat(5000)))).toBe("message_too_long"); expect(await code(put(B.org, c.id))).toBe("23503");
     const fresh = await asTenant(A.org, (tx) => openConversation(tx, { connectionId: A.mailbox, address: "New@Person.test", name: "New" })); expect(await code(put(A.org, fresh.id))).toBe("subject_needed"); await put(A.org, fresh.id, "Welcome", { subject: "Hello\r\nBcc: all@x.test" }); await jobs.sendQueued(work); expect(letters.at(-1)!.raw).toMatch(/Subject: Hello Bcc: all@x.test/); expect(letters.at(-1)!.to).toEqual(["new@person.test"]);
     await expect(asTenant(B.org, (tx) => openConversation(tx, { connectionId: A.wa, address: "+919999999999" }))).rejects.toThrow(/turned off/);
+  });
+  it("lets a workflow answer a WhatsApp message and an email", async () => {
+    const { id } = await ok("POST", `/orgs/${A.org}/workflows`, { as: A.boss, body: { name: "Thanks" } }), node = (id: string, type: NodeType, y: number, config: object) => ({ id, type, x: 0, y, config: { ...defaults(type), ...config } });
+    await ok("PATCH", `/workflows/${id}`, { as: A.boss, body: { graph: { nodes: [node("s", "start.message", 0, { which: "every" }), node("r", "reply", 150, { text: "Thanks {{contact.name}}, we got: {{trigger.text}}" })], edges: [{ from: "s", port: "next", to: "r" }] } } }); await ok("POST", `/workflows/${id}/publish`, { as: A.boss });
+    const flow = async () => { for (let i = 0; i < 20; i++) { const busy = new Set<Promise<void>>(), n = await startRuns(work), m = await moveRuns(work, busy); await Promise.all(busy); if (!n && !m) return; } throw new Error("never settled"); }, last = () => one("select status, error from workflow_runs where workflow_id=$1 order by created_at desc limit 1", [id]);
+    const n = from(); await says(A, n, "Is it ready?"); await flow(); await jobs.sendQueued(work);
+    expect(await last()).toMatchObject({ status: "completed" }); expect(sent().map((m) => [m.to, m.text.body])).toEqual([[n, "Echo: Is it ready?"], [n, "Thanks Asha, we got: Is it ready?"]]);
+    // More than a day later WhatsApp refuses it, and the run says why.
+    await hook(A, { messages: [text(n, "Hello again")] }); await jobs.processEvents(work); await owner.query("update channel_contacts set last_inbound_at = now() - interval '25 hours' where address=$1", ["+" + n]); graph.calls.length = 0; await flow(); await jobs.sendQueued(work);
+    expect(sent()).toHaveLength(0); expect(await last()).toMatchObject({ status: "failed", error: expect.stringContaining("24") });
+    await deliver(A, letter("Uma <uma@buyer.test>", "Order 7", "Any news?")); await flow(); await jobs.sendQueued(work); await jobs.sendQueued(work); // one at a time in each chat, to keep the order
+    expect(letters.map((l) => l.raw).join()).toContain("Thanks Uma, we got: Any news?");
+    await ok("DELETE", `/workflows/${id}`, { as: A.boss });
   });
   it("keeps every table and route to its own customer", async () => {
     const id = (await one("select id from users where email='boss@chb.test'")).id, tables = ["channel_connections", "whatsapp_accounts", "whatsapp_templates", "channel_contacts", "channel_optouts", "channel_messages", "reply_drafts", "email_accounts", "message_triage", "support_tickets"];

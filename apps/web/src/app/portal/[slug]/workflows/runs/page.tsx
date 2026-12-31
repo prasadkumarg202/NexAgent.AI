@@ -1,0 +1,15 @@
+import { workflows } from "@agentops/server";
+import { spec } from "@agentops/server/shared";
+import Link from "next/link";
+import { button, cn, Empty, inputClass, PageHead, Panel, Status, Table } from "@/components/ui";
+import { UUID } from "@/lib/ids";
+import { fmtTime, load, workspace } from "@/lib/session";
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "", STATES = [["", "Every state"], ["running", "Running"], ["waiting", "Waiting"], ["completed", "Finished"], ["failed", "Failed"], ["cancelled", "Stopped"]] as const;
+export default async function Page({ params, searchParams }: PageProps<"/portal/[slug]/workflows/runs">) {
+  const { slug } = await params, s = await searchParams, workflow = UUID.test(one(s.workflow)) ? one(s.workflow) : "", status = STATES.find(([v]) => v === one(s.status))?.[0] ?? "", before = Number.isNaN(Date.parse(one(s.before))) ? "" : new Date(one(s.before)).toISOString(), { org } = await workspace(slug, "customer"), base = `/portal/${slug}/workflows`;
+  const { list, all } = await load(async (tx) => ({ list: await workflows.runs(tx, org.id, { workflow: workflow || undefined, status: status || undefined, before: before || undefined }), all: await workflows.list(tx, org.id) }));
+  return <><PageHead title="Run history" note="Runs are kept for 90 days."><Link href={base} className={button({ variant: "outline" })}>All workflows</Link></PageHead>
+    <form action={`${base}/runs`} className="mb-4 flex flex-wrap gap-2"><select name="workflow" defaultValue={workflow} aria-label="Workflow" className={cn(inputClass, "w-auto max-w-full")}><option value="">Every workflow</option>{all.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select><select name="status" defaultValue={status} aria-label="State" className={cn(inputClass, "w-auto")}>{STATES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><button className={button({ variant: "outline" })}>Show</button></form>
+    <Panel>{list.length ? <Table head={["Started", "Workflow", "Started by", "State", { label: "Steps", right: true }, "What went wrong"]}>{list.map((r) => <tr key={r.id}><td className="num whitespace-nowrap"><Link href={`${base}/runs/${r.id}`} className="font-medium underline underline-offset-2">{fmtTime(r.created_at)}</Link></td><td>{r.workflow}{r.test ? <span className="text-soft"> (test)</span> : r.replay_of ? <span className="text-soft"> (run again)</span> : null}</td><td>{spec(`start.${r.trigger_type}`)?.label}</td><td><Status value={`run_${r.status}`} /></td><td className="num text-right">{r.steps_done}</td><td className="min-w-48 text-soft">{r.error}</td></tr>)}</Table> : <Empty title="No runs">{workflow || status ? "Nothing matches these filters." : "Runs appear here after you publish or test a workflow."}</Empty>}</Panel>
+    {list.length === 50 && <Link href={`${base}/runs?${new URLSearchParams({ workflow, status, before: list.at(-1)!.created_at.toISOString() })}`} className={button({ variant: "outline", className: "mt-4" })}>Older runs</Link>}</>;
+}

@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+:80 {
+	# Keep the visitor's address as the outer web server wrote it. The app reads the last one.
+	# Phone and browser calls
+	reverse_proxy /voice/* voice:3001 {
+		header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+	}
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+	}
+}

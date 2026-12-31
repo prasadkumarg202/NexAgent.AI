@@ -34,6 +34,11 @@
 | Only an account's own members can change where its money goes, not even the platform | ✅ |
 | A domain works only after its owner proves control, and stops three days after the proof is removed | ✅ |
 | Twilio webhooks checked by signature, and Exotel streams by a password kept only as a hash | ✅ |
+| Workflows run with the restricted role for one customer, and website visitors can't read the CRM through it | ✅ |
+| Workflows call public HTTPS addresses only, checked at the moment of connecting. Keys are encrypted and tied to the site they were entered for | ✅ |
+| Incoming workflow webhooks use a secret address stored as a hash, with optional signatures. Repeats are ignored | ✅ |
+| High-risk steps can wait for a person with permission to approve | ✅. The customer must add the step |
+| CSV exports can't run formulas in a spreadsheet | ✅ |
 | Webhook signatures for WhatsApp | With that channel |
 | Data export, deletion and retention for GDPR and India's DPDP Act | Open. Needed before real customer data. Have the privacy terms checked by a lawyer |
 | Independent security test | Open. Before launch |

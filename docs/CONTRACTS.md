@@ -10,6 +10,7 @@ Settled so that several people can build at once. Change one only by telling who
 | Website chat | `conversations`, `messages`, notes, handoffs, widget settings | 0010 to 0019 |
 | Branding and billing | `usage_records`, invoices, credits, domains, and `services/billing.ts` | 0020 to 0029 |
 | Voice | `voice_*` | 0030 to 0039 |
+| CRM and workflows | `crm_*`, `workflows`, `workflow_*` | 0040 to 0049 |
 | WhatsApp and email | `channel_*`, `whatsapp_*`, `email_accounts`, `reply_drafts`, `message_triage`, `support_tickets` | 0050 to 0059 |
 
 A migration may use objects from a lower number only. SQL functions called from application code can come in any order.
@@ -42,6 +43,15 @@ Every channel stores its chats in `visitors`, `conversations` and `messages` (mi
 - Call `publish(orgChannel(orgId))` from `events.ts` after a commit, so the inbox updates.
 - Permissions: `agents.read` to view, `conversations.reply`, `conversations.delete`, `channels.write`.
 
+## CRM and workflows
+
+- **Receiving:** a channel does nothing for workflows. A trigger on `messages` starts them when a row with role `visitor` is stored, and takes the channel from `conversations.channel`. Fill `visitors.name`, `email` (lower case) and `phone` (+country code and digits), so the CRM recognises people.
+- **Sending:** a workflow replies by locking the conversation and inserting a `messages` row with role `agent`, without `reply_to_id`. The channel's own trigger queues the delivery. It may refuse with `P0001`. The message `window_closed` is shown as WhatsApp's 24-hour rule.
+- Add a kind of event with `app.emit_event(type, key, data, subject)` in an `asTenant` transaction, or `app.store_event` in a trigger. One key counts once.
+- Add contacts with `recognise` in `services/crm.ts`, and change leads with `changeLead`. Both write the history and respect what a person typed. Don't write to `crm_*` directly.
+- `set_config('app.quiet', 'on', true)` stops a transaction from starting workflows. Imports use it.
+- Permissions: `crm.read`, `crm.write`, `crm.delete` (also export, import and settings), `workflows.read`, `workflows.write`, `approvals.decide`.
+
 ## Sending on WhatsApp and email
 
 - To send, insert a `messages` row with the role `agent` or `staff` in a WhatsApp or email conversation, with the conversation locked. A trigger queues it, and the worker sends it. Don't call Meta or a mail server yourself.
@@ -58,7 +68,7 @@ Billing provides these, granted to `agentops_app` and `agentops_runtime`. For th
 - `app.check_allowance(customer_id, voice)` returns `(allowed, reason)`
 - `app.record_usage(customer_id, event_key, source, agent_id, conversation_id, provider, model, messages, input_tokens, output_tokens, embedding_tokens, voice_seconds, cost_usd_micros)`
 
-The runner uses the event key `reply:<messageId>`. Voice uses `voice:<call id>`. A failed AI call records nothing.
+The runner uses the event key `reply:<messageId>`. Voice uses `voice:<call id>`. Workflows use `step:<step and try>`. A failed AI call records nothing.
 
 `reason` is one of `account_suspended`, `no_subscription`, `payment_required`, `invoice_overdue`, `message_limit`, `voice_limit` or `no_credit`. It starts with `agency_` when the agency's plan is the cause, so never show it to a visitor. Simultaneous replies can pass a limit by a few messages.
 

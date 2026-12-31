@@ -11,7 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter @agentops/web lint",
     "test": "scripts/with-test-services.sh pnpm --filter @agentops/server test",
-    "test:e2e": "scripts/with-test-services.sh node scripts/e2e.mjs && scripts/with-test-services.sh node scripts/e2e-chat.mjs && scripts/with-test-services.sh node scripts/e2e-channels.mjs && scripts/with-test-services.sh node scripts/e2e-voice.mjs",
+    "test:e2e": "scripts/with-test-services.sh node scripts/e2e.mjs && scripts/with-test-services.sh node scripts/e2e-chat.mjs && scripts/with-test-services.sh node scripts/e2e-voice.mjs && scripts/with-test-services.sh node scripts/e2e-automation.mjs && scripts/with-test-services.sh node scripts/e2e-channels.mjs",
     "migrate": "tsx packages/server/src/cli/migrate.ts",
     "create-admin": "tsx packages/server/src/cli/create-admin.ts",
     "openapi": "tsx packages/server/src/cli/openapi.ts > docs/openapi.json",

@@ -6,6 +6,7 @@ A white-label platform for agencies that sell AI chat and voice agents. The plat
 
 | Document | What it covers |
 | --- | --- |
+| [CRM and workflows](docs/WORKFLOWS.md) | How workflows run, webhooks, and calling n8n |
 | [Voice](docs/VOICE.md) | Setting up calls, what is free and what isn't |
 | [Architecture](docs/ARCHITECTURE.md) | Services, tenant isolation, and the choices on free LLMs, n8n and voice |
 | [Database](docs/DATABASE.md) | ER diagram, for what exists and what is planned |
@@ -31,7 +32,7 @@ pnpm openapi     # after changing a route
 | Folder | Contents |
 | --- | --- |
 | `apps/web` | Next.js screens, and the mount point for the API |
-| `apps/worker` | Background jobs: mail, WhatsApp and mailboxes, subscription renewals, reading documents, clean-up |
+| `apps/worker` | Background jobs: mail, WhatsApp and mailboxes, subscription renewals, reading documents, running workflows, clean-up |
 | `services/ai` | Python service that reads documents and web pages, and makes embeddings |
 | `packages/server` | All API routes, services and validation |
 | `db/migrations` | SQL, applied in order. Never edit one that has been applied |

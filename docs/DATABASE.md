@@ -105,6 +105,28 @@ erDiagram
   conversations ||--o| voice_calls : "transcript of"
 ```
 
+## CRM and workflows
+
+```mermaid
+erDiagram
+  customer ||--o{ crm_contacts : owns
+  customer ||--o{ crm_fields : "adds its own"
+  crm_contacts ||--o{ crm_leads : becomes
+  crm_contacts ||--o{ crm_appointments : books
+  crm_contacts ||--o{ crm_reminders : "is followed up by"
+  crm_contacts ||--o{ crm_activities : "has a history of"
+  crm_contacts ||--o{ crm_contact_visitors : "is recognised as"
+  visitors ||--o| crm_contact_visitors : is
+  customer ||--o{ workflows : owns
+  workflows ||--o{ workflow_versions : publishes
+  workflow_events ||--o{ workflow_runs : starts
+  workflow_versions ||--o{ workflow_runs : runs
+  workflow_runs ||--o{ workflow_steps : takes
+  workflow_steps ||--o| workflow_approvals : "waits for"
+```
+
+Erasing a contact also erases the runs and events that hold a copy of their details.
+
 ## WhatsApp, email and tickets
 
 ```mermaid
@@ -124,14 +146,5 @@ erDiagram
 ```
 
 ## Planned
-
-```mermaid
-erDiagram
-  customer ||--o{ workflow_definitions : owns
-  workflow_definitions ||--o{ workflow_executions : runs
-  customer ||--o{ crm_contacts : owns
-  crm_contacts ||--o{ crm_leads : becomes
-  crm_contacts ||--o{ appointments : books
-```
 
 `integrations`, `notifications` and `api_keys` also belong to one account each. All planned tables get the same access rules as today's.
