@@ -16,7 +16,11 @@
 | Backups checked by reading them back | ✅ |
 | Copies of backups kept off the server, and encrypted | Open. You set this up |
 | Two-step sign-in | Open. Recommended for Super Admins before real customers join |
-| AI key encryption, prompt-injection protection, tenant-safe retrieval | Phase 2 |
+| AI keys encrypted with AES-256-GCM and bound to their account. The app can save a key but not read one | ✅ |
+| Knowledge search limited to one customer by both the query and the database rules | ✅ |
+| Documents given to the AI as marked reference text, and agents can only talk, so a hostile document can't trigger an action. No defence stops every prompt injection | ✅ |
+| Web pages fetched only from public addresses, checked again on each redirect. Only the platform owner can enter an AI provider's address | ✅ |
+| Files opened in a separate process with memory and time limits, in a container with no database access | ✅ |
 | Razorpay webhooks checked by signature twice, and each payment counted once | ✅ |
 | Invoices, credits, payments and usage can only change through database functions, not by the app | ✅ |
 | Gateway keys encrypted, and never sent back to a browser | ✅ |

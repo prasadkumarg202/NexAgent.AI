@@ -11,8 +11,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - uses: actions/setup-python@v5
-        with: { python-version: '3.12', cache: pip, cache-dependency-path: services/ai/requirements*.txt }
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: services/ai/requirements*.txt }
       - run: pip install -r services/ai/requirements.txt -r services/ai/requirements-dev.txt
+      - run: cd services/ai && python -m pytest -q
       - run: sudo apt-get update && sudo apt-get install -y redis-server postgresql-16 postgresql-16-pgvector && sudo systemctl stop redis-server
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -23,4 +24,4 @@ jobs:
       - run: pnpm test:e2e
       - run: pnpm -s openapi
       - run: git diff --exit-code docs/openapi.json || (echo "Run pnpm openapi and commit the result" && exit 1)
-      - run: docker build -f infra/Dockerfile --target web . && docker build -f infra/Dockerfile --target services .
+      - run: docker build -f infra/Dockerfile --target web . && docker build -f infra/Dockerfile --target services . && docker build -t nexagent-ai services/ai && services/ai/tests/smoke.sh nexagent-ai

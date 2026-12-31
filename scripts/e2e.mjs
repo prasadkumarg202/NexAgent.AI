@@ -1,4 +1,4 @@
-// Drives the built app in a real browser through the first half of the MVP workflow.
+// Drives the built app in a real browser through the MVP workflow up to a tested, published agent.
 // Run "pnpm build" first. Screenshots land in $SHOTS when it is set.
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync } from "node:fs";
@@ -20,6 +20,15 @@ const env = { ...process.env, NODE_ENV: "production", APP_URL: BASE, RAZORPAY_AP
 const worker = spawn(process.execPath, ["apps/worker/dist/main.mjs"], { env, stdio: ["ignore", "ignore", "inherit"] });
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_OWNER });
 const server = spawn(process.execPath, [`${out}/server.js`], { env: { ...env, PORT, HOSTNAME: "127.0.0.1" }, stdio: ["ignore", "ignore", "inherit"] });
+// A stand-in AI model. It repeats the price it was given, so the test proves that the document reached the model.
+const model = createServer(async (req, res) => {
+  if (req.method === "GET") return res.end(JSON.stringify({ data: [{ id: "stand-in" }] }));
+  let b = ""; for await (const c of req) b += c;
+  const price = JSON.parse(b).messages[0].content.match(/Cleaning; Price: (\d+)/)?.[1], words = price ? ["A cleaning costs ", price, " rupees", " [1]."] : ["I don't have ", "that information."];
+  res.setHeader("content-type", "text/event-stream");
+  for (const w of words) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: w } }] })}\n\n`); await new Promise((r) => setTimeout(r, 40)); }
+  res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 900, completion_tokens: 12 } })}\n\ndata: [DONE]\n\n`);
+}).listen(0, "127.0.0.1");
 let browser;
 try {
   for (let i = 0; ; i++) { try { if ((await fetch(BASE + "/api/v1/health")).ok) break; } catch {} assert(i < 60, "server did not start"); await new Promise((r) => setTimeout(r, 250)); }
@@ -42,6 +51,10 @@ try {
   await admin.getByLabel("Email").fill("root@example.com"); await admin.getByLabel("Password").fill("wrong"); await go(admin, "Sign in");
   await admin.getByText("don't match an account").waitFor();
   await admin.getByLabel("Password").fill(PW); await go(admin, "Sign in"); await heading(admin, "Dashboard");
+
+  await admin.getByRole("link", { name: "AI models" }).click(); await heading(admin, "AI models"); await shot(admin, "admin-models-empty");
+  await admin.getByRole("radio", { name: /OpenAI-compatible/ }).click(); await admin.getByLabel("Name to show").fill("House models"); await admin.getByLabel("Address").fill(`http://127.0.0.1:${model.address().port}/v1`); await go(admin, "Check and connect");
+  await admin.getByRole("heading", { name: "House models" }).waitFor(); await go(admin, "Add a model"); await admin.getByLabel("Model ID").fill("stand-in"); await admin.getByRole("dialog").getByRole("button", { name: "Add model" }).click(); await admin.getByRole("cell", { name: "stand-in" }).waitFor(); await shot(admin, "admin-models");
 
   const makeAgency = async (name) => {
     await admin.goto(BASE + "/admin/agencies"); await go(admin, "New agency"); await go(admin, "Create agency");
@@ -71,6 +84,32 @@ try {
   const boss = await join(invite, "Harbour Boss"); await heading(boss, "Harbour Dental");
   await boss.waitForFunction(() => document.title === "Coastal Assist");
   assert(!(await boss.content()).includes("NexAgent"), "platform name leaks into a customer page"); await shot(boss, "customer-portal");
+
+  // knowledge
+  await boss.getByRole("link", { name: "Knowledge" }).click(); await heading(boss, "Knowledge"); await go(boss, "New knowledge base"); await boss.getByLabel("Name", { exact: true }).fill("Prices and services"); await go(boss, "Create"); await heading(boss, "Prices and services");
+  const kbUrl = boss.url();
+  await boss.locator("input[type=file]").setInputFiles([{ name: "prices.csv", mimeType: "text/csv", buffer: Buffer.from("Treatment,Price\nCleaning,900\nRoot canal,6500\n") }, { name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") }]);
+  await boss.getByText("Ready", { exact: true }).waitFor({ timeout: 20_000 }); await boss.getByText("This file is damaged").waitFor({ timeout: 20_000 });
+  await boss.getByLabel("Question").fill("How much is a cleaning?"); await go(boss, "Search"); await boss.getByText("Treatment: Cleaning; Price: 900").waitFor(); await shot(boss, "knowledge");
+  // agent
+  await boss.getByRole("link", { name: "Agents" }).click(); await heading(boss, "Agents"); await go(boss, "New agent"); await boss.getByLabel("Agent name").fill("Front desk"); await go(boss, "Create agent"); await heading(boss, "Front desk");
+  const agentUrl = boss.url();
+  await boss.getByLabel("Instructions").fill("Too short"); await go(boss, "Save draft"); await boss.getByText("Write at least a sentence").first().waitFor();
+  await boss.getByLabel("Instructions").fill("You are the front desk assistant for Harbour Dental in Vizag."); await boss.getByLabel("Prices and services").check(); await boss.getByLabel("My team has set hours").check();
+  await boss.getByLabel("Message", { exact: true }).fill("How much is a cleaning?"); await go(boss, "Send");
+  await boss.getByText("A cleaning costs 900 rupees.").waitFor(); await boss.getByText("From prices.csv").waitFor(); await boss.getByText("912 tokens").click(); await boss.getByText("stand-in").last().waitFor(); await shot(boss, "agent-builder");
+  assert(!(await boss.content()).includes("[1].")); assert(!(await boss.content()).includes("NexAgent"));
+  await go(boss, "Publish"); await boss.getByText("Version 1 is live").waitFor(); await boss.getByText("This is what visitors get.").waitFor();
+  await boss.getByLabel("Personality").fill("Warm and formal."); await go(boss, "Publish"); await boss.getByText("Version 2 is live").waitFor();
+  await boss.getByRole("link", { name: "Versions" }).click(); await heading(boss, "Versions of Front desk"); await boss.getByText("Personality changed").waitFor(); await shot(boss, "agent-versions");
+  // a deleted document is no longer used
+  await boss.goto(kbUrl); await boss.getByRole("row", { name: /prices.csv/ }).getByRole("button", { name: "Delete" }).click(); await boss.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click(); await boss.getByText("Document deleted").waitFor();
+  await boss.goto(agentUrl); await boss.getByLabel("Message", { exact: true }).fill("How much is a cleaning?"); await go(boss, "Send"); await boss.getByText("I don't have that information.").waitFor();
+  await boss.getByRole("link", { name: "AI models" }).click(); await heading(boss, "AI models"); await boss.getByRole("cell", { name: "House models" }).waitFor(); await shot(boss, "customer-models");
+  await agency.goto(customerUrl); await agency.getByRole("link", { name: "Open their portal" }).click(); await heading(agency, "Agents"); await agency.getByRole("link", { name: "Front desk" }).waitFor();
+  for (const [path, n] of [[agentUrl, "m-agent"], [kbUrl, "m-knowledge"], ["/portal/harbour-dental/models", "m-models"]]) { await boss.setViewportSize({ width: 390, height: 800 }); await boss.goto(new URL(path, BASE).href); await shot(boss, n); }
+  await boss.setViewportSize({ width: 1280, height: 850 });
+
   // Getting paid: tax details, a gateway, an online payment, usage and a branded domain.
   await agency.goto(BASE + "/agency/coastal-automations/payments"); await agency.getByLabel("Business name").fill("Coastal Automations Pvt Ltd"); await agency.getByLabel("GSTIN").fill("27AAPFU0939F1ZX"); await agency.getByLabel("GST rate (%)").fill("18"); await go(agency, "Save details");
   await agency.getByText("This GSTIN isn't valid").waitFor(); await agency.getByLabel("GSTIN").fill("27AAPFU0939F1ZV"); await go(agency, "Save details"); await agency.getByText("Details saved").first().waitFor();
@@ -101,7 +140,7 @@ try {
   for (const path of ["/admin", "/a/rival-bots"]) { await visitor.goto(OWN + path); await heading(visitor, "Page not found"); }
   await visitor.goto(`http://other.coastal.test:${PORT}/login`); await heading(visitor, "Nothing is set up at this address"); assert(!(await visitor.content()).includes("NexAgent"));
 
-  for (const [p, url] of [[boss, customerUrl], [boss, "/admin"], [boss, "/agency/coastal-automations"], [rival, "/agency/coastal-automations"], [rival, customerUrl.replace("coastal-automations", "rival-bots")], [rival, "/portal/harbour-dental"], [agency, "/admin/agencies"]]) {
+  for (const [p, url] of [[rival, new URL(agentUrl).pathname], [rival, new URL(kbUrl).pathname], [boss, customerUrl], [boss, "/admin"], [boss, "/agency/coastal-automations"], [rival, "/agency/coastal-automations"], [rival, customerUrl.replace("coastal-automations", "rival-bots")], [rival, "/portal/harbour-dental"], [agency, "/admin/agencies"]]) {
     await p.goto(new URL(url, BASE).href); await heading(p, "Page not found");
   }
   await agency.goto(customerUrl); await go(agency, "Suspend"); await agency.getByRole("alertdialog").getByRole("button", { name: "Suspend" }).click(); await agency.getByRole("button", { name: "Activate" }).waitFor();
@@ -114,4 +153,7 @@ try {
   const anon = await open(); await anon.goto(BASE + "/portal/harbour-dental"); await heading(anon, "Sign in"); await anon.getByText("Coastal Assist").waitFor(); await shot(anon, "branded-login");
   assert.deepEqual(problems, []);
   console.log("e2e passed");
-} finally { await browser?.close(); server.kill(); worker.kill(); rzp.close(); await db.end(); }
+} catch (e) {
+  let i = 0; if (shots) for (const c of browser?.contexts() ?? []) for (const p of c.pages()) await p.screenshot({ path: `${shots}/failed-${i++}.png`, fullPage: true }).catch(() => {});
+  throw e;
+} finally { await browser?.close(); server.kill(); worker.kill(); model.close(); rzp.close(); await db.end(); }

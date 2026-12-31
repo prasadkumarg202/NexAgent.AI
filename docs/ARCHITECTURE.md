@@ -24,7 +24,7 @@ Solid lines exist today. Dotted lines arrive in Phases 2 to 4. It is one applica
 | PostgreSQL directly, not self-hosted Supabase | Supabase adds about ten containers. We need the database, Row Level Security and pgvector, and all three are in plain PostgreSQL. |
 | Our own sessions, not Supabase Auth | Invitations, suspension and branded sign-in are tied to tenants. Sessions are random tokens stored as hashes, so they can be ended at once. |
 | One route table in `packages/server/src/api.ts` | Every request gets the same origin check, sign-in check, validation and logging. The API document is generated from it. |
-| Python only for AI (Phase 2) | Document parsing and AI libraries are strongest there. Nothing else needs it. |
+| Python only for documents and embeddings | Its document libraries are the strongest. Calls to AI models are made from TypeScript, beside the usage and tenant rules, so a reply crosses one service fewer. |
 
 ## Tenant isolation
 
