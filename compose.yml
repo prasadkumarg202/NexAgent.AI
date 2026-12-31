@@ -69,7 +69,7 @@ services:
       PLATFORM_NAME: ${PLATFORM_NAME:-NexAgent AI}
       SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in .env}
       DATABASE_URL_WORKER: postgres://agentops_worker:${DB_WORKER_PASSWORD}@postgres:5432/nexagent
-      # Workflows run as the restricted agent role, one customer at a time. The worker gets no sign-in or app database password.
+      # Workflows, WhatsApp and email run as the restricted agent role, one customer at a time. The worker gets no sign-in or app database password.
       DATABASE_URL_APP: unused
       DATABASE_URL_AUTH: unused
       DATABASE_URL_RUNTIME: postgres://agentops_runtime:${DB_RUNTIME_PASSWORD}@postgres:5432/nexagent

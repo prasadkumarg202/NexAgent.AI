@@ -10,6 +10,7 @@ import * as auth from "./services/auth";
 import * as T from "./services/tenants";
 import * as B from "./services/billing";
 import { chatRoutes } from "./routes/chat";
+import { channelRoutes } from "./routes/channels";
 import { voiceRoutes } from "./routes/voice";
 import { crmRoutes } from "./routes/crm";
 import { workflowRoutes } from "./routes/workflows";
@@ -41,6 +42,7 @@ export type Open = typeof open; export type SignedIn = typeof user;
 function custom<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (r: Req, body: Out<B>, u: auth.User) => Promise<unknown>) {
   routes.push({ method, path, summary, public: false, body, run });
 }
+export type Custom = typeof custom;
 
 // ---- sign-in
 open("POST", "/auth/login", "Sign in", S.Login, async (r, b) => signedIn(await auth.login(b, r.meta)));
@@ -200,6 +202,8 @@ user("GET", "/orgs/:id/audit", "Audit log, newest first", undefined, (c, r) => {
   return T.auditLog(c.tx, r.params.id!, before);
 });
 chatRoutes(open, user, readBody);
+channelRoutes(open, user, custom, readBody);
+routes.find((r) => r.method === "POST" && r.path === "/webhooks/whatsapp/:id")!.external = true;
 voiceRoutes(user);
 crmRoutes(user);
 workflowRoutes(open, user, readBody);

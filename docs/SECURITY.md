@@ -13,6 +13,9 @@
 | Audit log and payments can't be edited, even by the database owner's normal queries | ✅ |
 | Queued mail can't be read by the app, and its links are erased after sending | ✅ |
 | Secrets only in `.env`, which is not in Git | ✅ |
+| WhatsApp tokens and mailbox passwords encrypted, never shown again, and erased when the channel is removed | ✅ |
+| WhatsApp webhooks accepted only with a valid signature from that customer's own Meta app | ✅ |
+| A customer's mail server can't be an address on our own network, and its certificate is checked | ✅ |
 | Backups checked by reading them back | ✅ |
 | Copies of backups kept off the server, and encrypted | Open. You set this up |
 | Two-step sign-in | Open. Recommended for Super Admins before real customers join |

@@ -10,7 +10,7 @@ flowchart LR
   P -.-> AI[ai: FastAPI, LLM and RAG]
   W --> DB[(PostgreSQL 16 + pgvector)]
   W --> R[(Redis)]
-  K[worker: mail, renewals] --> DB
+  K[worker: mail, WhatsApp, renewals] --> DB
   AI -.-> DB
   AI -.-> L[Ollama / Groq / OpenRouter / DeepSeek / Gemini / others]
   N[n8n on the same VPS] -.-> P

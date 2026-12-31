@@ -16,7 +16,7 @@ export const Button = ({ variant, className, ...p }: React.ComponentProps<"butto
 export const inputClass = "block w-full min-h-10 rounded-md border border-field bg-card px-3 py-2 text-base sm:text-sm aria-invalid:border-bad placeholder:text-soft";
 
 export function PageHead({ title, note, children }: { title: string; note?: React.ReactNode; children?: React.ReactNode }) {
-  return <div className="mb-6 flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h1 className="text-2xl font-semibold break-words">{title}</h1>{note && <p className="mt-1 max-w-[65ch] text-soft">{note}</p>}</div>{children && <div className="flex flex-wrap gap-2">{children}</div>}</div>;
+  return <div className="mb-6 flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h1 className="text-2xl font-semibold break-words">{title}</h1>{note && <p className="mt-1 max-w-[65ch] text-soft">{note}</p>}</div>{children && <div className="flex flex-wrap items-center gap-2">{children}</div>}</div>;
 }
 export function Panel({ title, action, children, className }: { title?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return <section className={cn("rounded-lg border border-line bg-card", className)}>{title && <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-2"><h2 className="font-semibold">{title}</h2>{action}</div>}{children}</section>;
@@ -39,6 +39,8 @@ const TONES: Record<string, [string, string]> = {
   ask_pending: ["Needs an answer", "bg-warn-bg text-warn"], ask_approved: ["Approved", "bg-good-bg text-good"], ask_refused: ["Refused", "bg-bad-bg text-bad"], ask_expired: ["Ran out of time", "bg-line text-soft"], ask_cancelled: ["Withdrawn", "bg-line text-soft"],
   new: ["New lead", "bg-tint text-ink"], contacted: ["Contacted", "bg-tint text-ink"], qualified: ["Qualified", "bg-tint text-ink"], appointment: ["Appointment", "bg-tint text-ink"], converted: ["Converted", "bg-good-bg text-good"], lost: ["Lost", "bg-line text-soft"],
   live: ["Live", "bg-good-bg text-good"], chat_off: ["Not live", "bg-line text-soft"],
+  connected: ["Connected", "bg-good-bg text-good"], error: ["Needs attention", "bg-bad-bg text-bad"], connecting: ["Connecting", "bg-warn-bg text-warn"],
+  wa_approved: ["Approved", "bg-good-bg text-good"], wa_pending: ["In review", "bg-warn-bg text-warn"], wa_in_appeal: ["In review", "bg-warn-bg text-warn"], wa_rejected: ["Rejected", "bg-bad-bg text-bad"], wa_paused: ["Paused by Meta", "bg-warn-bg text-warn"], wa_disabled: ["Disabled by Meta", "bg-bad-bg text-bad"],
 };
 export const Status = ({ value }: { value: string }) => <span className={cn("inline-block rounded px-2 py-0.5 text-sm font-medium whitespace-nowrap", TONES[value]?.[1])}>{TONES[value]?.[0] ?? value}</span>;
 

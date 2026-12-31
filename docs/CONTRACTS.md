@@ -11,7 +11,7 @@ Settled so that several people can build at once. Change one only by telling who
 | Branding and billing | `usage_records`, invoices, credits, domains, and `services/billing.ts` | 0020 to 0029 |
 | Voice | `voice_*` | 0030 to 0039 |
 | CRM and workflows | `crm_*`, `workflows`, `workflow_*` | 0040 to 0049 |
-| WhatsApp and email | `channel_*`, `whatsapp_*`, `support_tickets` | 0050 to 0059 |
+| WhatsApp and email | `channel_*`, `whatsapp_*`, `email_accounts`, `reply_drafts`, `message_triage`, `support_tickets` | 0050 to 0059 |
 
 A migration may use objects from a lower number only. SQL functions called from application code can come in any order.
 
@@ -51,6 +51,15 @@ Every channel stores its chats in `visitors`, `conversations` and `messages` (mi
 - Add contacts with `recognise` in `services/crm.ts`, and change leads with `changeLead`. Both write the history and respect what a person typed. Don't write to `crm_*` directly.
 - `set_config('app.quiet', 'on', true)` stops a transaction from starting workflows. Imports use it.
 - Permissions: `crm.read`, `crm.write`, `crm.delete` (also export, import and settings), `workflows.read`, `workflows.write`, `approvals.decide`.
+
+## Sending on WhatsApp and email
+
+- To send, insert a `messages` row with the role `agent` or `staff` in a WhatsApp or email conversation, with the conversation locked. A trigger queues it, and the worker sends it. Don't call Meta or a mail server yourself.
+- The insert fails with SQLSTATE `P0001` and one of these messages: `window_closed`, `channel_off`, `message_too_long`, `template_unusable`, `opted_out`, `subject_needed`.
+- `messages.template` is `{ "id", "params": [] }` for a WhatsApp template, or `{ "subject" }` for an email that starts a thread.
+- `openConversation(tx, { connectionId, address, name })` finds or starts the chat with a person, inside `asTenant`.
+- To react to incoming messages, watch `messages` with the role `visitor`. A sent message is not a delivered one: read `channel_messages.status`.
+- `app.open_ticket(conversation, subject, summary, category, priority)` opens a support ticket, or returns the open one.
 
 ## Usage
 

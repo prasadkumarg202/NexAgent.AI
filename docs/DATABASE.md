@@ -127,12 +127,24 @@ erDiagram
 
 Erasing a contact also erases the runs and events that hold a copy of their details.
 
-## Planned
+## WhatsApp, email and tickets
 
 ```mermaid
 erDiagram
   customer ||--o{ channel_connections : connects
+  ai_agents ||--o{ channel_connections : "answers on"
   channel_connections ||--o| whatsapp_accounts : is
+  channel_connections ||--o| email_accounts : is
+  channel_connections ||--o{ whatsapp_templates : has
+  channel_connections ||--o{ channel_events : receives
+  channel_connections ||--o{ channel_optouts : "must not write to"
+  visitors ||--o| channel_contacts : "reached at"
+  messages ||--o| channel_messages : "delivery of"
+  conversations ||--o{ reply_drafts : "waiting for approval"
+  messages ||--o| message_triage : "sorted as"
+  conversations ||--o{ support_tickets : opens
 ```
 
-`integrations`, `notifications`, `support_tickets` and `api_keys` also belong to one account each. All planned tables get the same access rules as today's.
+## Planned
+
+`integrations`, `notifications` and `api_keys` also belong to one account each. All planned tables get the same access rules as today's.

@@ -38,6 +38,7 @@ export async function askForPerson(tx: Tx, c: Conv, by: "visitor" | "agent" | "f
   await tx.q("update conversations set status = 'waiting' where id = $1", [c.id]);
   await event(tx, c, "handoff_requested");
   if (c.channel === "widget") await tx.q("select app.queue_handoff_alert($1,$2)", [c.id, await siteUrl(tx, c.org_id)]);
+  else if (c.channel === "whatsapp" || c.channel === "email") await tx.q("select app.queue_channel_alert($1,$2)", [c.id, await siteUrl(tx, c.org_id)]);
 }
 
 // ---- the AI's turn
@@ -54,7 +55,8 @@ export const agentsIdle = async () => { while (running.size) await Promise.all(r
 const UNANSWERED = `select v.id, v.created_at from (select * from messages where conversation_id = $1 and role = 'visitor' order by seq desc limit 1) v
   where not exists (select 1 from messages x where x.conversation_id = $1 and (x.reply_to_id = v.id or (x.role = 'staff' and x.seq > v.seq)))`;
 
-async function respond(who: Who, id: string) {
+/** Answers what is unanswered in a chat. The worker calls this for WhatsApp and email. onStart runs once there is something to answer. */
+export async function respond(who: Who, id: string, onStart?: () => void) {
   // Visitors often send several short messages. Each pass answers the newest one.
   for (let pass = 0; pass < 10; pass++) {
     const job = await asVisitor(who, async (tx) => {
@@ -70,6 +72,7 @@ async function respond(who: Who, id: string) {
     if (!job) return;
     const { c, messageId } = job;
     announce(c); // shows the typing dots
+    onStart?.();
     let reply: Pick<AgentResult, "status" | "text" | "sources" | "handoff">, timer: NodeJS.Timeout | undefined;
     const renew = setInterval(() => void asVisitor(who, (tx) => tx.q("update conversations set ai_lock_until = now() + make_interval(secs => $2) where id = $1 and ai_lock_until is not null", [id, LOCK_SECONDS])).catch(() => {}), LOCK_SECONDS * 400);
     try {
@@ -88,21 +91,32 @@ async function respond(who: Who, id: string) {
       await tx.q("update conversations set ai_lock_until = null where id = $1", [id]);
       // A person took over, or the chat was closed, while the AI was writing. Its reply is dropped.
       if (now.status !== "ai" && now.status !== "waiting") return;
-      const handoffOn = (await tx.one("select handoff_enabled from app.public_widget($1)", [now.agent_id]))?.handoff_enabled ?? false;
-      const text = reply.text.trim().slice(0, 8000);
+      const rules = await tx.one("select * from app.chat_rules($1)", [id]), handoffOn = rules?.handoff_enabled ?? false;
+      const text = shorten(reply.text.trim(), now.channel === "whatsapp" ? 4000 : 8000);
       if (reply.status === "failed" || !text) {
         await event(tx, now, "ai_failed", undefined, messageId);
         if (handoffOn) await askForPerson(tx, now, "failure", "The AI couldn't reply.");
         return;
       }
-      await tx.q("insert into messages (org_id, conversation_id, role, content, sources, reply_to_id) values ($1,$2,'agent',$3,$4,$5) on conflict do nothing",
-        [now.org_id, id, text, JSON.stringify(reply.sources.slice(0, 10)), messageId]);
+      const sources = JSON.stringify(reply.sources.slice(0, 10));
+      if (rules?.approve_replies) {
+        // The event marks the message as dealt with. The draft itself is sent only when a person says so.
+        // If something newer arrived meanwhile, the next pass writes a better draft.
+        if ((await tx.one(UNANSWERED, [id]))?.id === messageId) await tx.q("insert into reply_drafts (org_id, conversation_id, reply_to_id, body, sources) values ($1,$2,$3,$4,$5) on conflict do nothing", [now.org_id, id, messageId, text, sources]);
+        await event(tx, now, "draft_ready", undefined, messageId);
+      } else await tx.q("insert into messages (org_id, conversation_id, role, content, sources, reply_to_id) values ($1,$2,'agent',$3,$4,$5) on conflict do nothing", [now.org_id, id, text, sources, messageId]);
       if (!handoffOn) return;
       if (reply.status === "fallback") await askForPerson(tx, now, "failure", "The AI couldn't answer and sent its fallback message.");
       else if (reply.handoff) await askForPerson(tx, now, "agent", reply.handoff.reason);
     });
     announce(c);
   }
+}
+/** Cuts at the end of a sentence where it can. */
+export function shorten(t: string, max: number) {
+  if (t.length <= max) return t;
+  const s = t.slice(0, max - 1), i = Math.max(s.lastIndexOf("\n"), s.lastIndexOf(". ") + 1, s.lastIndexOf("। ") + 1);
+  return s.slice(0, i > max / 2 ? i : max - 1).trimEnd() + "…";
 }
 /** Picks up a message whose reply was lost, for example in a restart. */
 export async function rescue(tx: Tx, c: { id: string; status: string; ai_lock_until: Date | null } | undefined) {
@@ -112,20 +126,20 @@ export async function rescue(tx: Tx, c: { id: string; status: string; ai_lock_un
 }
 
 // ---- the inbox
-const VIEWS = { open: "c.status <> 'resolved'", waiting: "c.status = 'waiting'", mine: "c.assigned_to = $2 and c.status = 'human'", ai: "c.status = 'ai'", resolved: "c.status = 'resolved'" } as const;
+const VIEWS = { open: "c.status <> 'resolved'", waiting: "c.status = 'waiting'", mine: "c.assigned_to = $2 and c.status = 'human'", ai: "c.status = 'ai'", resolved: "c.status = 'resolved'", drafts: "c.status <> 'resolved' and exists (select 1 from reply_drafts d where d.conversation_id = c.id and d.status = 'pending')" } as const;
 export type View = keyof typeof VIEWS;
 export const isView = (v: string): v is View => Object.hasOwn(VIEWS, v);
 export async function inbox(c: Ctx, orgId: string, view: View, q: string, page: number) {
   await need(c.tx, orgId, "agents.read", "customer");
   const like = q.trim().slice(0, 100).replace(/[\\%_]/g, "\\$&");
   const rows = await c.tx.q(`select c.id, c.status, c.priority, c.channel, c.assigned_to, u.full_name assignee, c.last_message_at, c.last_message_preview, c.last_message_role, c.created_at,
-      a.name agent, v.name visitor, v.email, h.requested_at waiting_since
+      a.name agent, v.name visitor, v.email, v.phone, h.requested_at waiting_since, exists (select 1 from reply_drafts d where d.conversation_id = c.id and d.status = 'pending') draft
     from conversations c join ai_agents a on a.id = c.agent_id left join visitors v on v.id = c.visitor_id left join users u on u.id = c.assigned_to
     left join human_handoffs h on h.conversation_id = c.id and h.closed_at is null and h.accepted_at is null
     where c.org_id = $1 and c.channel <> 'playground' and $2::uuid is not null and ${VIEWS[view]} and ($3 = '' or v.name ilike '%' || $3 || '%' or v.email ilike '%' || $3 || '%' or v.phone ilike '%' || $3 || '%' or c.last_message_preview ilike '%' || $3 || '%')
     order by (c.status = 'waiting') desc, case when c.status in ('waiting','human') then array_position(array['urgent','high','normal','low'], c.priority) end, c.last_message_at desc, c.id limit 51 offset $4`,
     [orgId, c.user.id, like, (page - 1) * 50]);
-  const counts = await c.tx.one<Record<"open" | "waiting" | "mine" | "ai", number>>(`select count(*) filter (where ${VIEWS.open}) open, count(*) filter (where ${VIEWS.waiting}) waiting, count(*) filter (where ${VIEWS.mine}) mine, count(*) filter (where ${VIEWS.ai}) ai
+  const counts = await c.tx.one<Record<"open" | "waiting" | "mine" | "ai" | "drafts", number>>(`select count(*) filter (where ${VIEWS.open}) open, count(*) filter (where ${VIEWS.waiting}) waiting, count(*) filter (where ${VIEWS.mine}) mine, count(*) filter (where ${VIEWS.ai}) ai, count(*) filter (where ${VIEWS.drafts}) drafts
     from conversations c where c.org_id = $1 and c.status <> 'resolved' and c.channel <> 'playground'`, [orgId, c.user.id]);
   return { items: rows.slice(0, 50), more: rows.length > 50, counts: counts! };
 }
@@ -145,7 +159,20 @@ export async function conversation(c: Ctx, id: string) {
   const others = r.visitor_id ? await c.tx.q("select id, status, created_at, last_message_preview from conversations where visitor_id = $1 and id <> $2 order by created_at desc limit 10", [r.visitor_id, id]) : [];
   const people = await c.tx.q(`select distinct u.id, u.full_name name from memberships m join users u on u.id = m.user_id join role_permissions rp on rp.role_key = m.role_key and rp.permission_key = 'conversations.reply'
     join organizations o on o.id = $1 where m.org_id in (o.id, o.parent_id) order by 2`, [r.org_id]);
-  return { ...d!, notes, handoff: handoff ?? null, others, people };
+  const outside = r.channel === "whatsapp" || r.channel === "email" ? await channelDetail(c.tx, id) : null;
+  const ticket = await c.tx.one("select id, number, status from support_tickets where conversation_id = $1 order by created_at desc limit 1", [id]);
+  return { ...d!, ...outside, ticket: ticket ?? null, notes, handoff: handoff ?? null, others, people };
+}
+/** What the inbox shows only for WhatsApp and email. */
+async function channelDetail(tx: Tx, id: string) {
+  const link = await tx.one(`select k.id connection_id, k.name connection, k.enabled and k.deleted_at is null connection_on, t.last_inbound_at + interval '24 hours' window_ends,
+      exists (select 1 from channel_optouts o where o.connection_id = k.id and o.address in (t.address, t.user_id)) opted_out
+    from conversations c join channel_contacts t on t.visitor_id = c.visitor_id join channel_connections k on k.id = t.connection_id where c.id = $1`, [id]);
+  const draft = await tx.one("select id, body, sources, created_at from reply_drafts where conversation_id = $1 and status = 'pending'", [id]);
+  const deliveries = await tx.q("select message_id, status, error from channel_messages where conversation_id = $1 and direction = 'out' order by seq desc limit 100", [id]);
+  const subject = (await tx.one("select subject from channel_messages where conversation_id = $1 and subject is not null order by seq desc limit 1", [id]))?.subject ?? null;
+  const triage = await tx.one("select category, urgent, summary, details from message_triage where conversation_id = $1 order by created_at desc limit 1", [id]);
+  return { link: link ?? null, draft: draft ?? null, deliveries, subject, triage: triage ?? null };
 }
 export async function messages(c: Ctx, id: string, r: Range) { await reach(c, id, "agents.read"); return readMessages(c.tx, "m.conversation_id = $1", id, r); }
 

@@ -47,9 +47,12 @@ async function side(n: string): Promise<Side> {
 let clientN = 0;
 /** What a channel does when someone writes. */
 async function says(s: Side, text: string, o: { conv?: string; visitor?: string; channel?: string; name?: string; phone?: string; email?: string } = {}) {
+  // A WhatsApp chat belongs to a connected number. Without one, a reply is refused.
+  const line = o.channel === "whatsapp" ? (await one("insert into channel_connections (org_id, agent_id, kind, name, address, external_id, secret_encrypted, status) values ($1,$2,'whatsapp','Line','+910000000000',gen_random_uuid(),'x','connected') returning id", [s.org, s.agent])).id : null;
   return asTenant(s.org, async (tx) => {
     const visitor = o.visitor ?? (o.conv ? (await tx.one("select visitor_id from conversations where id=$1", [o.conv]))!.visitor_id : (await tx.one("insert into visitors (org_id, agent_id, name, phone, email) values ($1,$2,$3,$4,$5) returning id", [s.org, s.agent, o.name ?? null, o.phone ?? null, o.email ?? null]))!.id);
     const conv = o.conv ?? (await tx.one("insert into conversations (org_id, agent_id, channel, visitor_id) values ($1,$2,$3,$4) returning id", [s.org, s.agent, o.channel ?? "widget", visitor]))!.id;
+    if (line) await tx.q("insert into channel_contacts (visitor_id, org_id, connection_id, agent_id, address, last_inbound_at) values ($1,$2,$3,$4,$5,now())", [visitor, s.org, line, s.agent, o.phone ?? "+919800000001"]);
     const id = (await tx.one("insert into messages (org_id, conversation_id, role, content, client_id) values ($1,$2,'visitor',$3,gen_random_uuid()) returning id", [s.org, conv, text]))!.id; clientN++;
     return { conv: conv as string, visitor: visitor as string, id: id as string };
   });

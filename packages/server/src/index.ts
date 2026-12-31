@@ -8,7 +8,8 @@ export { runAgent, streamAgent, isOpen } from "./services/agent-runner";
 export type * from "./services/agent-runner";
 
 export * as chat from "./services/conversations"; export * as widget from "./services/widget"; export { closeEvents } from "./events";
-export * as voice from "./services/voice"
+export * as channels from "./services/channels"; export { openConversation } from "./channels/store";
+export * as voice from "./services/voice";
 export * as invoices from "./services/invoices"; export * as domains from "./services/domains";
 
 export * as crm from "./services/crm"; export * as workflows from "./services/workflows";
