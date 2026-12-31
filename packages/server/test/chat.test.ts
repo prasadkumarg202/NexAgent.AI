@@ -119,6 +119,15 @@ describe("a visitor's chat", () => {
 });
 
 describe("a person takes over", () => {
+  it("uses the agency's own addresses in the alert, the install code and the chat link", async () => {
+    const own = (kind: string) => owner.query("insert into custom_domains (org_id, hostname, kind, token, status, verified_at) values ($1,$2,$3,'t','verified',now())", [B.agency, `${kind}.bots.test`, kind]);
+    const code = async () => { const s = await ok("GET", `/agents/${B.agent}/widget`, { as: B.boss }); return [s.snippet.match(/src="([^"]*)"/)[1], s.link]; };
+    await own("portal"); expect(await code()).toEqual(["http://portal.bots.test:3000/widget.js", `http://portal.bots.test:3000/widget/${B.agent}`]);
+    await own("chat"); expect((await code())[0]).toBe("http://chat.bots.test:3000/widget.js");
+    const { v, id } = await started(B); await ok("POST", `/widget/${B.agent}/person`, { visitor: v });
+    expect((await one("select body_text from email_outbox where body_text like '%' || $1", [id])).body_text).toContain("http://portal.bots.test:3000/portal/");
+    await owner.query("delete from custom_domains where org_id = $1", [B.agency]);
+  });
   it("runs the whole hand-over: ask, alert, take, reply, hand back, close", async () => {
     const { v, id } = await started(A);
     await ok("POST", `/widget/${A.agent}/person`, { visitor: v }); await ok("POST", `/widget/${A.agent}/person`, { visitor: v });

@@ -109,7 +109,6 @@ erDiagram
 
 ```mermaid
 erDiagram
-  messages ||--o{ usage_records : costs
   customer ||--o{ channel_connections : connects
   channel_connections ||--o| whatsapp_accounts : is
   customer ||--o{ workflow_definitions : owns

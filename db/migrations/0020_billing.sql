@@ -510,14 +510,6 @@ begin
   return app.settle(p_invoice, 'offline', p_ref, p_amount, i.currency, p_paid_at, app.user_id());
 end $$;
 
--- A seller can waive a usage bill or drop a credit request. A plan's bill goes away by changing or cancelling the plan.
-create function app.void_invoice(p_invoice uuid, p_reason text) returns void language plpgsql security definer set search_path = public, pg_temp as $$
-begin
-  if not exists (select 1 from invoices where id = p_invoice and app.may(seller_org_id, 'subscriptions.write')) then raise exception 'not the seller' using errcode = 'insufficient_privilege'; end if;
-  update invoices set status = 'void', voided_at = now(), void_reason = p_reason where id = p_invoice and status = 'open' and kind <> 'subscription';
-  if not found then raise exception 'invoice_closed' using errcode = 'P0001'; end if;
-end $$;
-
 create function app.request_credit(p_org uuid, p_amount bigint) returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_seller uuid; v_id uuid;
 begin
@@ -553,7 +545,7 @@ grant execute on function app.record_usage(uuid, text, text, uuid, uuid, text, t
 grant execute on function app.month_start(timestamptz), app.next_month(timestamptz), app.plus_interval(timestamptz, billing_interval), app.may(uuid, text), app.usage_charges(uuid, timestamptz, timestamptz),
   app.record_usage(uuid, text, text, uuid, uuid, text, text, int, bigint, bigint, bigint, int, bigint), app.check_allowance(uuid, boolean),
   app.issue_renewal(uuid), app.void_renewal(uuid, text), app.close_usage(uuid, timestamptz), app.renewal_minor(uuid) to agentops_app, agentops_worker;
-grant execute on function app.is_member(uuid), app.record_offline_payment(uuid, text, bigint, timestamptz), app.void_invoice(uuid, text), app.request_credit(uuid, bigint), app.gateway_for_invoice(uuid), app.can_pay_online(uuid),
+grant execute on function app.is_member(uuid), app.record_offline_payment(uuid, text, bigint, timestamptz), app.request_credit(uuid, bigint), app.gateway_for_invoice(uuid), app.can_pay_online(uuid),
   app.webhook_secret(uuid, text), app.platform_ai_cost(timestamptz, timestamptz) to agentops_app;
 grant execute on function app.settle(uuid, text, text, bigint, text, timestamptz, uuid) to agentops_worker;
 
@@ -566,15 +558,11 @@ do $$ declare t text; begin
     execute format('grant select on %I to agentops_app', t);
     execute format('create policy app_read on %I for select to agentops_app using (subscriber_org_id in (select app.org_ids(''billing.read'')))', t);
   end loop;
-  foreach t in array array['invoices','usage_statements','refunds','credit_wallets','payment_gateways','payment_attempts','webhook_events','organizations','agencies','customers','white_label_settings','payments','usage_records','billing_profiles','credit_entries'] loop
+  foreach t in array array['invoices','usage_statements','refunds','credit_wallets','payment_gateways','payment_attempts','webhook_events','organizations','agencies','customers','white_label_settings','payments','usage_records','billing_profiles'] loop
     execute format('grant select on %I to agentops_worker', t);
     execute format('create policy worker_read on %I for select to agentops_worker using (true)', t);
   end loop;
 end $$;
-
--- Payments now go through the functions above only.
-drop policy app_insert on payments;
-revoke insert on payments from agentops_app;
 
 -- everything except the platform's cost
 grant select (id, customer_id, agency_id, source, agent_id, conversation_id, provider, model, messages, input_tokens, output_tokens, embedding_tokens, voice_seconds, occurred_at) on usage_records to agentops_app;

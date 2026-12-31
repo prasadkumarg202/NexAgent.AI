@@ -57,6 +57,7 @@ The runner uses the event key `reply:<messageId>`. Voice uses `voice:<call id>`.
 ## Agency domains
 
 - `siteUrl` in `services/tenants.ts` gives the address to use in links: the agency's own domain when verified, otherwise ours. Never put `APP_URL` in something an agency's customer sees.
+- `chatUrl` gives the address that a customer's website loads the chat from.
 - `app.domain_org(host)` gives the agency that owns a verified address.
 
 ## Secrets

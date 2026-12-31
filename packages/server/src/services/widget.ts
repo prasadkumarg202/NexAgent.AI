@@ -7,7 +7,7 @@ import { ApiError, notFound } from "../errors";
 import { limit } from "../ratelimit";
 import type * as S from "../shared";
 import { announce, askForPerson, readMessages, rescue, wakeAgent, type Range } from "./conversations";
-import { audit, imageType, need, type Ctx } from "./tenants";
+import { audit, chatUrl, imageType, need, type Ctx } from "./tenants";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 interface Live { agent_id: string; org_id: string; title: string; welcome_message: string; color: string; position: "left" | "right"; language: string; ask_name: Ask; ask_email: Ask; ask_phone: Ask;
@@ -128,9 +128,10 @@ export async function settings(tx: Tx, agentId: string) {
     askName: s.ask_name, askEmail: s.ask_email, askPhone: s.ask_phone, privacyUrl: s.privacy_url, handoffEnabled: s.handoff_enabled, filesEnabled: s.files_enabled, alertEmails: s.alert_emails } : { ...DEFAULTS, title: a.name.slice(0, 60) };
   // The first thing in the way, in the order the person would fix it.
   const blocker = live ? null : a.status !== "published" ? "Publish the agent first." : !s?.enabled ? "Turn the chat on below." : "Your account or plan isn't active. Ask your provider to check it.";
+  const url = await chatUrl(tx, a.org_id);
   return { agent: { id: a.id as string, name: a.name as string }, values, live, blocker, brandColor: (brand?.primary_color ?? "#1f5fd6") as string,
     avatarUrl: s?.avatar_version && live ? `/api/v1/widget/${agentId}/avatar?v=${s.avatar_version.getTime()}` : null, hasAvatar: !!s?.avatar_version, saved: !!s,
-    snippet: `<script src="${config().APP_URL}/widget.js" data-agent="${agentId}" async></script>`, link: `${config().APP_URL}/widget/${agentId}` };
+    snippet: `<script src="${url}/widget.js" data-agent="${agentId}" async></script>`, link: `${url}/widget/${agentId}` };
 }
 export async function saveSettings(c: Ctx, agentId: string, i: z.infer<typeof S.WidgetSettings>) {
   const { a } = await agentFor(c.tx, agentId, "channels.write");
