@@ -56,6 +56,25 @@ erDiagram
   conversations ||--o{ conversation_notes : "team only"
 ```
 
+## Billing and domains
+
+```mermaid
+erDiagram
+  organizations ||--o{ usage_records : "customer and agency"
+  subscriptions ||--o{ usage_statements : "closed periods"
+  usage_statements |o--o| invoices : "charged on"
+  subscriptions ||--o{ invoices : bills
+  invoices ||--o{ payments : "paid by"
+  invoices ||--o{ payment_attempts : "payment pages"
+  payments ||--o{ refunds : has
+  organizations ||--o| credit_wallets : has
+  organizations ||--o{ credit_entries : records
+  organizations ||--o| billing_profiles : "tax details"
+  organizations ||--o| payment_gateways : "gets paid by"
+  organizations ||--o{ webhook_events : receives
+  organizations ||--o{ custom_domains : verifies
+```
+
 ## Planned
 
 ```mermaid
@@ -79,9 +98,6 @@ erDiagram
   customer ||--o{ crm_contacts : owns
   crm_contacts ||--o{ crm_leads : becomes
   crm_contacts ||--o{ appointments : books
-  customer ||--o{ invoices : receives
-  customer ||--o| credit_wallets : has
-  agency ||--o{ custom_domains : verifies
 ```
 
 `integrations`, `notifications`, `support_tickets` and `api_keys` also belong to one account each. All planned tables get the same access rules as today's.

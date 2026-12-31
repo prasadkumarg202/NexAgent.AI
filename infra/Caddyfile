@@ -1,6 +1,21 @@
+{
+	# A certificate is requested only for a domain an agency has proved it owns.
+	on_demand_tls {
+		ask http://web:3000/api/v1/proxy/allowed
+	}
+}
 {$APP_HOST} {
 	encode zstd gzip
 	# Phone and browser calls
+	reverse_proxy /voice/* voice:3001
+	reverse_proxy web:3000
+}
+# Agencies' own domains
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
 	reverse_proxy /voice/* voice:3001
 	reverse_proxy web:3000
 }

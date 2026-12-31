@@ -48,7 +48,16 @@ Billing provides these, granted to `agentops_app` and `agentops_runtime`. For th
 - `app.check_allowance(customer_id, voice)` returns `(allowed, reason)`
 - `app.record_usage(customer_id, event_key, source, agent_id, conversation_id, provider, model, messages, input_tokens, output_tokens, embedding_tokens, voice_seconds, cost_usd_micros)`
 
-The runner uses the event key `reply:<messageId>`. A failed AI call records nothing.
+The runner uses the event key `reply:<messageId>`. Voice uses `voice:<call id>`. A failed AI call records nothing.
+
+`reason` is one of `account_suspended`, `no_subscription`, `payment_required`, `invoice_overdue`, `message_limit`, `voice_limit` or `no_credit`. It starts with `agency_` when the agency's plan is the cause, so never show it to a visitor. Simultaneous replies can pass a limit by a few messages.
+
+`enforce_agent_limit` in `0020` replaces the one from the agents migration. A plan that charges for extra agents has no limit.
+
+## Agency domains
+
+- `siteUrl` in `services/tenants.ts` gives the address to use in links: the agency's own domain when verified, otherwise ours. Never put `APP_URL` in something an agency's customer sees.
+- `app.domain_org(host)` gives the agency that owns a verified address.
 
 ## Secrets
 

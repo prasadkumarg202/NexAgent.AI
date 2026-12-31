@@ -21,6 +21,12 @@
 | Only listed websites can show a chat, enforced by the browser through `frame-ancestors` | ✅ |
 | Visitor messages, files and new chats limited per visitor and per address | ✅ |
 | Files checked by content and served so that they can't run scripts. Not scanned for viruses | Partly |
-| Webhook signatures | Phase 3 and 5 |
+| Razorpay webhooks checked by signature twice, and each payment counted once | ✅ |
+| Invoices, credits, payments and usage can only change through database functions, not by the app | ✅ |
+| Gateway keys encrypted, and never sent back to a browser | ✅ |
+| Only an account's own members can change where its money goes, not even the platform | ✅ |
+| A domain works only after its owner proves control, and stops three days after the proof is removed | ✅ |
+| Twilio webhooks checked by signature, and Exotel streams by a password kept only as a hash | ✅ |
+| Webhook signatures for WhatsApp | With that channel |
 | Data export, deletion and retention for GDPR and India's DPDP Act | Open. Needed before real customer data. Have the privacy terms checked by a lawyer |
 | Independent security test | Open. Before launch |

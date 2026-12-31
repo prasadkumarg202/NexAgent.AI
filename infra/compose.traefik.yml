@@ -2,13 +2,13 @@
 # If your Traefik uses other names, change the network, entrypoint and certresolver below.
 services:
   web:
-    networks: [default, traefik-proxy]
+    networks: { default: {}, traefik-proxy: { aliases: [nexagent-web] } }
     labels:
       traefik.enable: "true"
       traefik.docker.network: traefik-proxy
       traefik.http.routers.nexagent.rule: Host(`${APP_HOST:?set APP_HOST in .env}`)
-      traefik.http.routers.nexagent.entrypoints: websecure
-      traefik.http.routers.nexagent.tls.certresolver: letsencrypt
+      traefik.http.routers.nexagent.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.nexagent.tls.certresolver: ${TRAEFIK_RESOLVER:-letsencrypt}
       traefik.http.services.nexagent.loadbalancer.server.port: "3000"
   voice:
     # The alias is how Traefik finds calls on an agency's own domain.
@@ -17,7 +17,7 @@ services:
       traefik.enable: "true"
       traefik.docker.network: traefik-proxy
       traefik.http.routers.nexagent-calls.rule: Host(`${APP_HOST}`) && PathPrefix(`/voice/`)
-      traefik.http.routers.nexagent-calls.entrypoints: websecure
-      traefik.http.routers.nexagent-calls.tls.certresolver: letsencrypt
+      traefik.http.routers.nexagent-calls.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.nexagent-calls.tls.certresolver: ${TRAEFIK_RESOLVER:-letsencrypt}
       traefik.http.services.nexagent-calls.loadbalancer.server.port: "3001"
 networks: { traefik-proxy: { external: true } }

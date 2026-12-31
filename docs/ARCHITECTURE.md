@@ -70,4 +70,10 @@ Voice in the browser can be free and comes first. Phone calls follow through a p
 
 ## Money
 
-Amounts are whole paise. A subscription copies the plan's price when it starts, so editing a plan never changes an existing bill. Payments can't be edited or deleted, and each reference counts once. Today only money already received can be recorded, by a person. Razorpay and others come in Phase 5, and will count only after a verified webhook.
+Amounts are whole paise. A subscription copies the plan's price when it starts, so editing a plan never changes an existing bill. Payments can't be edited or deleted, and each reference counts once. 
+
+- **Usage:** each AI reply or call adds one row to `usage_records`. `app.usage_charges` prices it, and screens, limits and invoices all use that one function.
+- **Billing a month:** a marker, `usage_from`, moves forward in the same transaction that makes the invoice, so usage is never billed twice or missed. Months follow Indian time.
+- **Renewals:** an invoice is made 7 days before a plan renews. Paying it extends the plan. Prepaid credit pays it by itself when it covers the full amount.
+- **Online payments:** the buyer goes to a Razorpay page in the seller's own account. The web app checks the webhook's signature and stores it. The worker checks it again, then calls `app.settle`. If no webhook comes, the worker asks Razorpay. Money for a bill that was already paid or withdrawn becomes credit.
+- **Domains:** the host name decides the brand. An address that isn't verified shows nothing.

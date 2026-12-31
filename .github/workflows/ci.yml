@@ -10,6 +10,9 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: services/ai/requirements*.txt }
+      - run: pip install -r services/ai/requirements.txt -r services/ai/requirements-dev.txt
       - run: sudo apt-get update && sudo apt-get install -y redis-server postgresql-16 postgresql-16-pgvector && sudo systemctl stop redis-server
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: services/ai/requirements.txt }

@@ -17,13 +17,13 @@ const schema = z.object({
   /** Set only when a proxy you control always overwrites this header. */
   CLIENT_IP_HEADER: z.string().default("x-forwarded-for"),
   SMTP_URL: z.string().optional(),
-  /** The Python service that reads documents and makes embeddings. Without it, search uses words only. */
-  AI_SERVICE_URL: z.url().optional(),
-  AI_SERVICE_TOKEN: z.string().optional(),
   /** Shared with Traefik, which reads the list of agency domains. Leave empty with Caddy. */
   DOMAIN_CONFIG_TOKEN: z.string().min(16).optional(),
   TRAEFIK_RESOLVER: z.string().default("letsencrypt"),
   TRAEFIK_ENTRYPOINT: z.string().default("websecure"),
+  /** The Python service that reads documents and makes embeddings. Without it, search uses words only. */
+  AI_SERVICE_URL: z.url().optional(),
+  AI_SERVICE_TOKEN: z.string().optional(),
 });
 export type Config = z.infer<typeof schema>;
 
