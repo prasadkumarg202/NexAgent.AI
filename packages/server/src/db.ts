@@ -58,6 +58,10 @@ export const asAuth = <T>(fn: (tx: Tx) => Promise<T>) => run(pool("auth"), null,
 export const asTenant = <T>(orgId: string, fn: (tx: Tx) => Promise<T>) =>
   run(pool("runtime"), null, async (tx) => { await tx.q("select set_config('app.tenant_id', $1, true)", [orgId]); return fn(tx); });
 
+/** A website visitor whose token was checked: within one customer, this visitor's own chats only. */
+export const asVisitor = <T>(v: { orgId: string; visitorId: string }, fn: (tx: Tx) => Promise<T>) =>
+  asTenant(v.orgId, async (tx) => { await tx.q("select set_config('app.visitor_id', $1, true)", [v.visitorId]); return fn(tx); });
+
 export async function closeDb() {
   await Promise.all(Object.values(g.__pools ?? {}).map((p) => p.end()));
   g.__pools = {};

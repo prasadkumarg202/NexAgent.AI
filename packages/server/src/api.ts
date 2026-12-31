@@ -7,12 +7,13 @@ import * as S from "./shared";
 import * as auth from "./services/auth";
 import * as T from "./services/tenants";
 import * as B from "./services/billing";
+import { chatRoutes } from "./routes/chat";
 
 export const cookieName = () => (isSecure() ? "__Host-aos" : "aos");
 const cookie = (value: string, maxAge: number) => `${cookieName()}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isSecure() ? "; Secure" : ""}`;
 const signedIn = (token: string) => new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "set-cookie": cookie(token, auth.SESSION_DAYS * 86400) } });
 
-interface Req { params: Record<string, string>; query: URLSearchParams; meta: auth.Meta; token?: string; req: Request }
+export interface Req { params: Record<string, string>; query: URLSearchParams; meta: auth.Meta; token?: string; req: Request }
 interface Route { method: string; path: string; summary: string; public: boolean; body?: z.ZodType; run(r: Req, body: any, user: auth.User): Promise<unknown> }
 const routes: Route[] = [];
 type Out<B> = B extends z.ZodType ? z.infer<B> : undefined;
@@ -22,8 +23,14 @@ function open<B extends z.ZodType | undefined>(method: string, path: string, sum
 }
 /** Signed-in route. The handler runs in one transaction, limited by RLS to what the user may reach. */
 function user<B extends z.ZodType | undefined>(method: string, path: string, summary: string, body: B, run: (c: T.Ctx, r: Req, body: Out<B>) => Promise<unknown>) {
-  routes.push({ method, path, summary, public: false, body, run: (r, b, u) => asUser(u.id, (tx) => run({ tx, user: u, ip: r.meta.ip }, r, b)) });
+  routes.push({ method, path, summary, public: false, body, run: async (r, b, u) => {
+    const later: (() => void)[] = [];
+    const out = await asUser(u.id, (tx) => run({ tx, user: u, ip: r.meta.ip, after: (fn) => later.push(fn) }, r, b));
+    for (const fn of later) fn();
+    return out;
+  } });
 }
+export type Open = typeof open; export type SignedIn = typeof user;
 
 // ---- sign-in
 open("POST", "/auth/login", "Sign in", S.Login, async (r, b) => signedIn(await auth.login(b, r.meta)));
@@ -85,6 +92,7 @@ user("GET", "/orgs/:id/audit", "Audit log, newest first", undefined, (c, r) => {
   if (before && !z.iso.datetime().safeParse(before).success) throw new ApiError(422, "invalid", "before must be a timestamp.");
   return T.auditLog(c.tx, r.params.id!, before);
 });
+chatRoutes(open, user, readBody);
 open("GET", "/health", "Database and Redis check", undefined, async () => {
   try { await Promise.all([asPublic((tx) => tx.q("select 1")), asAuth((tx) => tx.q("select 1")), redis().ping()]); return { ok: true }; }
   catch { throw new ApiError(503, "unhealthy", "A dependency is down."); }

@@ -5,3 +5,5 @@ export * as auth from "./services/auth"; export * as tenants from "./services/te
 export { encryptSecret, decryptSecret } from "./crypto";
 export { runAgent, streamAgent } from "./services/agent-runner";
 export type * from "./services/agent-runner";
+
+export * as chat from "./services/conversations"; export * as widget from "./services/widget"; export { closeEvents } from "./events";
