@@ -38,6 +38,14 @@ The website widget, usage charges and the usage report are part of the MVP, so t
 | Mail queue with retries | ✅ | API, with a stand-in mail server. Not yet sent through a real one |
 | Docker Compose, daily backup, restore | ✅ | Stack, with Caddy. The Traefik option is not yet tried on the VPS |
 
+## Home page and sign-up
+
+| Feature | Status | Tested by |
+| --- | --- | --- |
+| Public home page on the platform's own address. Agencies' addresses never show it | ✅ | Browser |
+| Sign-up form, and a screen to approve, decline or delete requests. Approving creates the agency and its invitation | ✅ | API, Browser |
+| Email to Super Admins about a new request | ✅ | API. Sent only once a mail server is set, not yet through a real one |
+
 Not in Phase 1: two-step sign-in, custom roles, support tickets, announcements, coupons, and per-customer limits in the screens. Per-customer limits are stored, and start to matter when agents send messages.
 
 ## Phase 2: agents and knowledge
