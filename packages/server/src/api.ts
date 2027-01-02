@@ -8,6 +8,7 @@ import { limit, redis } from "./ratelimit";
 import * as S from "./shared";
 import * as auth from "./services/auth";
 import * as T from "./services/tenants";
+import * as U from "./services/signups";
 import * as B from "./services/billing";
 import { chatRoutes } from "./routes/chat";
 import { channelRoutes } from "./routes/channels";
@@ -64,6 +65,13 @@ user("POST", "/agencies", "Create an agency, start its plan and invite its admin
 user("GET", "/agencies/:id", "Get an agency", undefined, (c, r) => T.agency(c.tx, r.params.id!));
 user("PATCH", "/agencies/:id", "Edit, suspend or activate an agency", S.EditAgency, (c, r, b) => T.editAgency(c, r.params.id!, b));
 user("GET", "/agencies/:id/dashboard", "Agency totals and revenue", undefined, (c, r) => B.agencyDashboard(c.tx, r.params.id!));
+
+// ---- sign-up requests
+open("POST", "/signup-requests", "Ask for an agency account", S.SignUp, (r, b) => U.request(b, r.meta.ip, r.req.headers.get("host")));
+user("GET", "/signup-requests", "List sign-up requests, waiting ones first", undefined, (c) => U.list(c.tx));
+user("POST", "/signup-requests/:id/approve", "Approve a request: create the agency, start its plan and invite its admin", S.NewAgency, (c, r, b) => U.approve(c, r.params.id!, b));
+user("PATCH", "/signup-requests/:id", "Decline a request, or move it back to waiting", S.SignUpStatus, (c, r, b) => U.setStatus(c, r.params.id!, b.status));
+user("DELETE", "/signup-requests/:id", "Delete an answered request and the details in it", undefined, (c, r) => U.remove(c, r.params.id!));
 
 // ---- customers
 user("GET", "/agencies/:id/customers", "List an agency's customers", undefined, (c, r) => T.customers(c.tx, r.params.id!, r.query.get("q") ?? "", Math.min(Math.max(parseInt(r.query.get("page") ?? "1") || 1, 1), 10000)));

@@ -36,6 +36,8 @@ export const AcceptInvite = z.object({ token: z.string().min(20).max(100), fullN
 export const ChangePassword = z.object({ current: z.string().min(1, "Enter your current password.").max(128), password });
 
 export const NewAgency = z.object({ name, slug, contactEmail: email, adminEmail: email, planId: z.uuid("Choose a plan."), interval });
+export const SignUp = z.object({ businessName: name, contactName: name, email, phone: optionalText(30), message: optionalText(1000) });
+export const SignUpStatus = z.object({ status: z.enum(["pending", "declined"]) });
 export const EditAgency = z.object({ name: name.optional(), status: status.optional(), contactEmail: email.optional(), commissionBps: z.int().min(0).max(10000).optional(), notes: z.string().trim().max(2000).optional() });
 export const NewCustomer = z.object({
   name, slug, contactEmail: email, phone: optionalText(30), adminEmail: optionalEmail,

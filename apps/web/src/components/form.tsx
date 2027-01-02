@@ -3,7 +3,7 @@ import * as S from "@agentops/server/shared";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { AlertDialog, Dialog } from "radix-ui";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useForm, type FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 import type { ZodType } from "zod";
@@ -56,12 +56,14 @@ export function Form({ spec, onDone, onCancel }: { spec: FormSpec; onDone?: () =
     onSuccess: (r: any) => {
       if (spec.done) toast.success(spec.done);
       const once = r?.inviteUrl ?? (spec.reveal && r?.[spec.reveal.from]);
-      if (once) { setShownOnce(once); router.refresh(); return; }
+      if (once) { setShownOnce(once); return; }
       if (spec.next) router.push(spec.next.replace("{slug}", r?.slug ?? "").replace("{id}", r?.id ?? ""));
       router.refresh(); onDone?.();
     },
     onError: (e: CallError) => { for (const [k, msg] of Object.entries(e.fields ?? {})) if (spec.fields.some((f) => f.name === k)) setError(key(k), { message: msg }); },
   });
+  // Refreshed only once the link is put away: a refresh can take this form off the page, and the link with it.
+  useEffect(() => (shownOnce ? () => router.refresh() : undefined), [shownOnce, router]);
   if (shownOnce) return <div className="space-y-4">
     <p>{spec.reveal?.note ?? "Email isn't set up yet, so send this invitation link yourself. It works once and expires in 7 days. You won't see it again."}</p>
     <input readOnly value={shownOnce} aria-label={spec.reveal?.label ?? "Invitation link"} className={inputClass} onFocus={(e) => e.target.select()} />
