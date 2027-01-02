@@ -23,6 +23,7 @@ export function fromDb(e: any): ApiError | undefined {
     if (e.message === "template_unusable") return conflict("template_unusable", "That template can't be sent. Refresh the templates and fill in every blank.");
     if (e.message === "opted_out") return conflict("opted_out", "This person wrote STOP, so you can't start a message to them.");
     if (e.message === "subject_needed") return new ApiError(422, "subject_needed", "The first email to someone needs a subject.");
+    if (e.message === "signups_full") return new ApiError(503, "signups_full", "We can't take new requests right now. Try again in a few days.");
     if (e.message === "last_admin") return conflict("last_admin", "An account needs at least one admin. Make someone else an admin first.");
   }
   if (e?.code === "23505") {

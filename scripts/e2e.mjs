@@ -47,7 +47,10 @@ try {
   const join = async (url, name) => { const p = await open(); await p.goto(url); assert(!(await p.title()).includes("NexAgent")); await shot(p, "invite"); await p.getByLabel("Your name").fill(name); await p.getByLabel("Password").fill(PW); await go(p, "Join"); return p; };
 
   const admin = await open();
-  await admin.goto(BASE); await shot(admin, "login");
+  await admin.goto(BASE); await heading(admin, "AI agents you can sell under your own brand"); assert.match(await admin.title(), /^NexAgent AI: /);
+  await admin.getByLabel("Try your agency's name").fill("Coastal"); await admin.locator("figure").getByText("Coastal", { exact: true }).waitFor(); await shot(admin, "home");
+  await admin.setViewportSize({ width: 390, height: 800 }); await shot(admin, "m-home"); await admin.setViewportSize({ width: 1280, height: 850 });
+  await admin.getByRole("navigation").getByRole("link", { name: "Sign in" }).click(); await heading(admin, "Sign in"); await admin.getByRole("link", { name: "Sign up" }).waitFor(); await shot(admin, "login");
   await admin.getByLabel("Email").fill("root@example.com"); await admin.getByLabel("Password").fill("wrong"); await go(admin, "Sign in");
   await admin.getByText("don't match an account").waitFor();
   await admin.getByLabel("Password").fill(PW); await go(admin, "Sign in"); await heading(admin, "Dashboard");
@@ -64,6 +67,18 @@ try {
     await go(admin, "Create agency");
     return join(await invitation(admin), `${name.split(" ")[0]} Owner`);
   };
+  // Someone asks for an account, and is let in only after the Super Admin approves.
+  const asker = await open(); await asker.goto(BASE); await asker.getByRole("navigation").getByRole("link", { name: "Sign up" }).click(); await heading(asker, "Sign up");
+  await go(asker, "Send request"); await asker.getByText("Enter at least 2 characters.").first().waitFor();
+  await asker.getByLabel("Agency or business name").fill("Bright Bots"); await asker.getByLabel("Your name").fill("Asha Rao"); await asker.getByLabel("Work email").fill("asha@bright.test"); await asker.getByLabel("What do you want").fill("Chat agents for five clinics in Pune"); await shot(asker, "signup");
+  await go(asker, "Send request"); await asker.getByText("Request received").waitFor(); await shot(asker, "signup-sent");
+  await admin.goto(BASE + "/admin"); await admin.getByRole("link", { name: "Sign-ups 1 waiting" }).click(); await heading(admin, "Sign-ups"); await shot(admin, "admin-signups");
+  await admin.setViewportSize({ width: 390, height: 800 }); await shot(admin, "m-admin-signups"); await admin.setViewportSize({ width: 1280, height: 850 });
+  await go(admin, "Decline"); await go(admin, "Move back"); await go(admin, "Approve"); assert.equal(await admin.getByLabel("Web address").inputValue(), "bright-bots"); await shot(admin, "admin-signup-approve");
+  await go(admin, "Approve and create"); await admin.getByText("Agency created").waitFor(); const welcome = await invitation(admin);
+  await admin.getByText("No requests waiting").waitFor(); await admin.getByRole("link", { name: "Open agency" }).waitFor(); await shot(admin, "admin-signups-answered");
+  const bright = await join(welcome, "Asha Rao"); await heading(bright, "Dashboard"); await bright.getByText("Bright Bots").first().waitFor();
+
   const agency = await makeAgency("Coastal Automations"), rival = await makeAgency("Rival Bots");
   await heading(agency, "Dashboard"); await agency.getByText("Add your first customer").waitFor(); await shot(agency, "agency-empty");
 
@@ -137,7 +152,7 @@ try {
   await visitor.goto(OWN); await heading(visitor, "Sign in"); await visitor.getByText("Coastal Assist").waitFor(); await shot(visitor, "own-domain-login");
   await visitor.getByLabel("Email").fill("boss@lakeside.test"); await visitor.getByLabel("Password").fill(PW); await go(visitor, "Sign in"); await heading(visitor, "Lakeside Clinic");
   for (const path of ["/", "/login", "/portal/lakeside-clinic/subscription", "/account", "/reset", "/nowhere"]) { await visitor.goto(OWN + path); assert(!(await visitor.content()).includes("NexAgent"), `platform name leaks at ${path}`); assert.equal(await visitor.title(), "Coastal Assist"); }
-  for (const path of ["/admin", "/a/rival-bots"]) { await visitor.goto(OWN + path); await heading(visitor, "Page not found"); }
+  for (const path of ["/admin", "/a/rival-bots", "/signup"]) { await visitor.goto(OWN + path); await heading(visitor, "Page not found"); }
   await visitor.goto(`http://other.coastal.test:${PORT}/login`); await heading(visitor, "Nothing is set up at this address"); assert(!(await visitor.content()).includes("NexAgent"));
 
   for (const [p, url] of [[rival, new URL(agentUrl).pathname], [rival, new URL(kbUrl).pathname], [boss, customerUrl], [boss, "/admin"], [boss, "/agency/coastal-automations"], [rival, "/agency/coastal-automations"], [rival, customerUrl.replace("coastal-automations", "rival-bots")], [rival, "/portal/harbour-dental"], [agency, "/admin/agencies"]]) {

@@ -44,6 +44,8 @@ services:
     environment:
       APP_URL: ${APP_URL:?set APP_URL in .env}
       PLATFORM_NAME: ${PLATFORM_NAME:-NexAgent AI}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      CONTACT_WHATSAPP: ${CONTACT_WHATSAPP:-}
       DATABASE_URL_APP: postgres://agentops_app:${DB_APP_PASSWORD}@postgres:5432/nexagent
       DATABASE_URL_AUTH: postgres://agentops_auth:${DB_AUTH_PASSWORD}@postgres:5432/nexagent
       DATABASE_URL_RUNTIME: postgres://agentops_runtime:${DB_RUNTIME_PASSWORD}@postgres:5432/nexagent

@@ -1,12 +1,12 @@
 "use client";
-import { Activity, BookOpenText, Bot, Building2, CalendarDays, ContactRound, ChevronsUpDown, Cpu, CreditCard, FileText, Globe, History, Inbox, KanbanSquare, Landmark, LayoutDashboard, LogOut, Menu, MessagesSquare, Palette, Phone, Receipt, Ticket, UserRound, Users, Workflow, X } from "lucide-react";
+import { Activity, BookOpenText, Bot, Building2, CalendarDays, ContactRound, ChevronsUpDown, Cpu, CreditCard, FileText, Globe, History, Inbox, KanbanSquare, Landmark, LayoutDashboard, LogOut, Menu, MessagesSquare, Palette, Phone, Receipt, Ticket, UserPlus, UserRound, Users, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { cn } from "./ui";
-const ICONS = { dashboard: LayoutDashboard, accounts: Building2, plans: Receipt, team: Users, branding: Palette, billing: CreditCard, audit: History, inbox: Inbox, website: Globe, voice: Phone, usage: Activity, invoices: FileText, payments: Landmark, agents: Bot, knowledge: BookOpenText, models: Cpu, contacts: ContactRound, leads: KanbanSquare, appointments: CalendarDays, workflows: Workflow, channels: MessagesSquare, tickets: Ticket };
-export interface NavItem { href: string; label: string; icon: keyof typeof ICONS }
+const ICONS = { dashboard: LayoutDashboard, accounts: Building2, plans: Receipt, team: Users, branding: Palette, billing: CreditCard, audit: History, inbox: Inbox, website: Globe, voice: Phone, usage: Activity, invoices: FileText, payments: Landmark, agents: Bot, knowledge: BookOpenText, models: Cpu, contacts: ContactRound, leads: KanbanSquare, appointments: CalendarDays, workflows: Workflow, channels: MessagesSquare, tickets: Ticket, signups: UserPlus };
+export interface NavItem { href: string; label: string; icon: keyof typeof ICONS; /** Things waiting for an answer. */ count?: number }
 
 export function Shell({ brand, logo, account, role, items, user, signOutTo, canSwitch, children }: { brand: string; logo: string | null; account?: string; role: string; items: NavItem[]; user: { name: string; email: string }; signOutTo: string; canSwitch: boolean; children: React.ReactNode }) {
   const path = usePathname(), [open, setOpen] = useState(false), home = items[0]!.href;
@@ -21,7 +21,7 @@ export function Shell({ brand, logo, account, role, items, user, signOutTo, canS
       <div id="nav" className={cn("flex-1 flex-col px-3 pb-4 lg:flex", open ? "flex" : "hidden")}>
         {account && <p className="truncate px-3 pb-3 text-sm text-soft">{account}</p>}
         <nav aria-label="Main" className="space-y-0.5">{items.map((i) => { const Icon = ICONS[i.icon], on = i.href === home ? path === home : path.startsWith(i.href);
-          return <Link key={i.href} href={i.href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined} className={cn(link, on ? "bg-tint text-ink" : "text-soft hover:bg-paper hover:text-ink")}><Icon aria-hidden className="size-4.5" />{i.label}</Link>; })}</nav>
+          return <Link key={i.href} href={i.href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined} className={cn(link, on ? "bg-tint text-ink" : "text-soft hover:bg-paper hover:text-ink")}><Icon aria-hidden className="size-4.5" />{i.label}{!!i.count && <span className="num ml-auto rounded bg-warn-bg px-1.5 text-warn">{i.count}<span className="sr-only"> waiting</span></span>}</Link>; })}</nav>
         <div className="mt-6 space-y-0.5 border-t border-line pt-3 lg:mt-auto">
           <div className="px-3 pb-2 text-sm"><p className="truncate font-medium">{user.name}</p><p className="truncate text-soft">{role}</p></div>
           {canSwitch && <Link href="/?switch=1" className={cn(link, "text-soft hover:bg-paper hover:text-ink")}><ChevronsUpDown aria-hidden className="size-4.5" />Switch account</Link>}

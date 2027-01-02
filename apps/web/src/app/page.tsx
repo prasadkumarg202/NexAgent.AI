@@ -1,9 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ROLES, tenants } from "@agentops/server";
 import { AuthPage } from "@/components/auth-page";
-import { getBrand, load, requireUser, site, siteBrand, platformName } from "@/lib/session";
+import { HomePage } from "@/components/home/home-page";
+import { currentUser, getBrand, load, requireUser, site, siteBrand, platformName } from "@/lib/session";
+/** Visitors see the platform's home page on its own address only. An agency's address goes straight to its sign-in page. */
+const visiting = async () => !(await currentUser()) && (await site())?.kind === "platform";
+export async function generateMetadata(): Promise<Metadata> {
+  if (!(await visiting())) return {};
+  const title = `${await platformName()}: AI agents you can sell under your own brand`, description = "AI chat agents that agencies offer to their clients, with their own name, logo and colours. See what it does and how to sign up.";
+  return { title, description, robots: { index: true }, openGraph: { title, description, type: "website" } };
+}
 export default async function Home({ searchParams }: { searchParams: Promise<{ switch?: string }> }) {
+  if (await visiting()) return <HomePage />;
   const u = await requireUser();
   const all = await load((tx) => tenants.workspaces(tx, u.id)), own = await siteBrand();
   // An agency's domain offers only that agency's accounts.

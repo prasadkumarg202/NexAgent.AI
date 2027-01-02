@@ -4,6 +4,9 @@ const schema = z.object({
   NODE_ENV: z.string().default("development"),
   APP_URL: z.url().default("http://localhost:3000"),
   PLATFORM_NAME: z.string().default("NexAgent AI"),
+  /** Shown at the foot of the home page. Leave empty to show nothing. */
+  CONTACT_EMAIL: z.email().optional(),
+  CONTACT_WHATSAPP: z.string().regex(/^\+\d{8,15}$/, "must be + and the country code, then digits only").optional(),
   DATABASE_URL_APP: z.string().min(1),
   DATABASE_URL_AUTH: z.string().min(1),
   DATABASE_URL_RUNTIME: z.string().min(1),

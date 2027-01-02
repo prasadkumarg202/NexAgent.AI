@@ -25,6 +25,7 @@ erDiagram
   organizations ||--o{ branding_assets : has
   organizations ||--o{ audit_logs : records
   organizations ||--o{ email_outbox : queues
+  organizations ||--o{ signup_requests : "is asked by"
   organizations { uuid id PK
     org_type type "platform, agency, customer"
     uuid parent_id FK

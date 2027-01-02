@@ -12,6 +12,7 @@ Settled so that several people can build at once. Change one only by telling who
 | Voice | `voice_*` | 0030 to 0039 |
 | CRM and workflows | `crm_*`, `workflows`, `workflow_*` | 0040 to 0049 |
 | WhatsApp and email | `channel_*`, `whatsapp_*`, `email_accounts`, `reply_drafts`, `message_triage`, `support_tickets` | 0050 to 0059 |
+| Home page and sign-up | `signup_requests` | 0060 to 0069 |
 
 A migration may use objects from a lower number only. SQL functions called from application code can come in any order.
 

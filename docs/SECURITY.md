@@ -38,6 +38,7 @@
 | Workflows call public HTTPS addresses only, checked at the moment of connecting. Keys are encrypted and tied to the site they were entered for | ✅ |
 | Incoming workflow webhooks use a secret address stored as a hash, with optional signatures. Repeats are ignored | ✅ |
 | High-risk steps can wait for a person with permission to approve | ✅. The customer must add the step |
+| Sign-up requests give no access until a Super Admin approves. Only Super Admins can read them, and the form is limited per address and in total | ✅ |
 | CSV exports can't run formulas in a spreadsheet | ✅ |
 | Webhook signatures for WhatsApp | With that channel |
 | Data export, deletion and retention for GDPR and India's DPDP Act | Open. Needed before real customer data. Have the privacy terms checked by a lawyer |
