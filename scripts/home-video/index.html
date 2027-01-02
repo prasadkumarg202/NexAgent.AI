@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>How AI agents run your LinkedIn posts</title>
+<!-- The home page video. render(t) draws the moment t, in seconds, so every frame is exact. Add ?tall for the phone shape. All names and posts are invented. -->
+<style>
+@font-face { font-family: IS; src: url(../../apps/web/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2); font-weight: 400 700; }
+:root { --ink: #161b26; --soft: #5a6475; --line: #e1e5eb; --blue: #1f5fd6; --tint: #e9effb; --mint: #5ff0d0; --green: #116a43; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1920px; height: 1080px; overflow: hidden; background: #f6f7f9; color: var(--ink); font: 400 32px/1.4 IS; position: relative; }
+body.tall { width: 1080px; height: 1350px; }
+.abs, #words > div, .tag { position: absolute; }
+#brand { position: absolute; left: 110px; top: 84px; display: flex; align-items: center; gap: 18px; font-weight: 600; font-size: 32px; }
+#brand svg { width: 56px; height: 56px; border-radius: 12px; }
+#words { position: absolute; left: 110px; top: 196px; width: 640px; }
+#words > div { width: 640px; }
+#words h2 { font-size: 76px; line-height: 1.06; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+#words p { margin-top: 24px; font-size: 36px; line-height: 1.35; color: var(--soft); text-wrap: pretty; }
+#rail { position: absolute; left: 110px; top: 560px; list-style: none; padding: 0; }
+#rail li { position: absolute; left: 0; display: flex; align-items: center; gap: 22px; height: 60px; font-size: 32px; font-weight: 600; white-space: nowrap; }
+#rail i { width: 28px; height: 28px; border-radius: 50%; display: block; flex: none; position: relative; z-index: 1; }
+#wire, #wired { position: absolute; left: 12px; top: 30px; width: 4px; background: var(--line); height: 360px; }
+#wired { background: var(--blue); }
+#stage { position: absolute; left: 830px; top: 110px; width: 980px; height: 860px; }
+#card { inset: 0; background: #fff; border: 2px solid var(--line); border-radius: 28px; overflow: hidden; }
+.tall #brand { left: 50px; top: 52px; } .tall #words { left: 50px; top: 146px; } .tall #words, .tall #words > div { width: 980px; }
+.tall #words h2 { font-size: 78px; } .tall #words p { font-size: 40px; margin-top: 14px; }
+.tall #stage { left: 50px; top: 440px; }
+.tall #rail { display: none; } #bar { display: none; } .tall #bar { display: flex; gap: 10px; position: absolute; right: 50px; top: 74px; } #bar b { width: 56px; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } #bar b i { display: block; height: 100%; background: var(--blue); }
+.row { left: 44px; width: 888px; height: 132px; border: 2px solid var(--line); border-radius: 18px; display: flex; align-items: center; gap: 28px; padding: 0 28px; background: #fff; font-size: 36px; font-weight: 600; }
+.row span { font-size: 30px; font-weight: 500; color: var(--soft); width: 170px; }
+#head { left: 44px; top: 36px; width: 888px; display: flex; align-items: center; gap: 22px; }
+#head .av { width: 76px; height: 76px; border-radius: 50%; background: var(--tint); display: grid; place-items: center; }
+#head strong { display: block; font-size: 34px; line-height: 1.25; } #head small { font-size: 28px; color: var(--soft); display: block; }
+.chip { right: 44px; top: 48px; border-radius: 99px; padding: 8px 24px; font-size: 28px; font-weight: 600; white-space: nowrap; }
+.txt { left: 44px; width: 888px; font-size: 37px; line-height: 50px; }
+#pic { left: 44px; top: 424px; width: 888px; height: 312px; border-radius: 18px; overflow: hidden; }
+#foot { left: 44px; top: 760px; width: 888px; height: 72px; }
+.btn { position: absolute; top: 0; height: 72px; border-radius: 14px; display: grid; place-items: center; font-weight: 600; font-size: 32px; }
+#art { left: 44px; top: 148px; width: 888px; height: 560px; border: 2px solid var(--line); border-radius: 18px; background: #fbfcfd; padding: 34px 40px; }
+#art small { font-size: 28px; color: var(--soft); } #art h3 { font-size: 46px; line-height: 1.15; letter-spacing: -.015em; margin: 6px 0 26px; }
+.ln { height: 16px; border-radius: 8px; background: #e6e9ee; margin: 16px 0; }
+.q { position: relative; font-size: 36px; line-height: 50px; display: table; } .q u { position: absolute; left: -8px; top: 2px; height: 46px; background: #b9f7e7; border-radius: 6px; } .q b { position: relative; font-weight: 500; }
+.note { background: #b9f7e7; border-radius: 12px; padding: 12px 22px; font-size: 30px; font-weight: 500; white-space: nowrap; }
+.tag { left: 0; top: 0; display: flex; align-items: flex-start; z-index: 9; }
+.tag svg { width: 46px; height: 46px; flex: none; } .tag span { margin: 34px 0 0 -6px; color: #fff; border-radius: 12px; padding: 7px 20px; font-size: 29px; font-weight: 600; white-space: nowrap; }
+</style>
+<body>
+<div id="brand"><svg viewBox="0 0 400 400"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#2f74f0"/><stop offset="1" stop-color="#153f9c"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><path d="M128 284V116L272 284V116" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="272" cy="116" r="36" fill="#5ff0d0"/><circle cx="128" cy="284" r="36" fill="#5ff0d0"/></svg>NexAgent AI</div>
+<div id="bar"></div><div id="words"></div>
+<ul id="rail"><div id="wire"></div><div id="wired"></div></ul>
+<div id="stage"><div id="card" class="abs">
+  <div id="plan" class="abs" style="left:44px;top:44px;font-weight:600;font-size:42px">January plan</div>
+  <div class="row abs"><span>Tue 12 Jan</span>Shorter team meetings</div><div class="row abs"><span>Thu 14 Jan</span>Hiring your first manager</div><div class="row abs"><span>Tue 19 Jan</span>What clients ask us most</div><div class="row abs"><span>Thu 21 Jan</span>Saying no to a project</div>
+  <div id="head" class="abs"><div class="av"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#1f5fd6" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><div><strong>Your profile</strong><small>Tue 12 January, 9:30 am</small></div></div>
+  <div id="chips"></div>
+  <div id="art" class="abs"><small>From your blog</small><h3>How we run a 15-minute meeting</h3><div class="ln" style="width:92%"></div><div class="ln" style="width:64%;margin-bottom:22px"></div><div class="q"><u></u><b>Write the decision at the top of the agenda.</b></div><div class="ln" style="width:86%;margin-top:22px"></div><div class="ln" style="width:48%;margin-bottom:22px"></div><div class="q"><u></u><b>Share the numbers a day before.</b></div><div class="ln" style="width:78%;margin-top:22px"></div></div>
+  <div id="n0" class="note abs">Decision at the top of the agenda</div><div id="n1" class="note abs">Numbers a day before</div>
+  <div class="txt abs" id="l0" style="top:144px;font-weight:600"></div>
+  <div class="txt abs" id="l1" style="top:206px"></div><div class="txt abs" id="l2" style="top:206px"></div>
+  <div class="txt abs" id="l3" style="top:318px"></div>
+  <div id="ph" class="abs" style="left:44px;top:424px;width:888px;height:312px;border:3px dashed #d3d9e2;border-radius:18px"></div>
+  <div id="pic" class="abs"><svg width="888" height="312" viewBox="0 0 888 312"><rect id="bg" width="888" height="312" fill="url(#g)"/><g font-family="IS" font-weight="700" fill="#fff" font-size="82" letter-spacing="-2"><text id="h1" x="52" y="142">Decide first.</text><text id="h2" x="52" y="230" fill="#5ff0d0">Then discuss.</text></g>
+    <g id="sheet"><rect x="600" y="40" width="236" height="300" rx="16" fill="#fff"/><g stroke-linecap="round" stroke-width="14" fill="none"><path class="d" d="M680 92H800" stroke="#1f5fd6"/><path class="d" d="M680 150H786" stroke="#cfd8ea"/><path class="d" d="M680 204H800" stroke="#cfd8ea"/><path class="d" d="M680 258H762" stroke="#cfd8ea"/></g><circle cx="641" cy="92" r="20" fill="#5ff0d0"/><path class="d" d="M632 92l7 7 12-14" stroke="#0d3b31" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g fill="none" stroke="#cfd8ea" stroke-width="5"><circle cx="641" cy="150" r="17"/><circle cx="641" cy="204" r="17"/><circle cx="641" cy="258" r="17"/></g></g></svg></div>
+  <div id="foot" class="abs">
+    <div id="score" class="abs" style="display:flex;align-items:center;gap:22px;font-weight:600;font-size:34px;white-space:nowrap"><svg width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="#e1e5eb" stroke-width="10"/><circle id="ring" cx="36" cy="36" r="30" fill="none" stroke-width="10" stroke-linecap="round" transform="rotate(-90 36 36)"/></svg><span id="num"></span></div>
+    <div id="ask" class="btn" style="left:0;width:330px;border:2px solid var(--line)">Ask for a change</div><div id="ok" class="btn" style="left:354px;width:534px;color:#fff">Approve</div>
+    <div id="when" class="abs" style="display:flex;align-items:center;gap:22px;font-weight:600;font-size:34px;white-space:nowrap"><svg width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="#1f5fd6" stroke-width="6" stroke-linecap="round"><circle cx="36" cy="36" r="31"/><path id="hh" d="M36 36V22"/><path id="mh" d="M36 36V15"/></svg><span id="whent"></span></div>
+  </div>
+</div><div id="tags"></div></div>
+<script>
+const tall = location.search.includes("tall"); if (tall) document.body.className = "tall";
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const clamp = (x) => Math.min(1, Math.max(0, x)), lin = (t, a, b) => clamp((t - a) / (b - a)), out = (t, a, b) => 1 - (1 - lin(t, a, b)) ** 4, io = (t, a, b) => { const x = lin(t, a, b); return x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2; }, mix = (a, b, p) => a + (b - a) * p;
+const show = (el, o, tf = "") => { el.style.opacity = o; el.style.visibility = o > 0 ? "visible" : "hidden"; el.style.transform = tf; };
+const B = { plan: 2.9, research: 6.3, write: 10.7, edit: 14.9, picture: 19.5, approve: 23.1, publish: 27.1, end: 30.7 }, END = 34.6;
+window.DURATION = END;
+const STEPS = [["plan", "You plan the topics", "Add them to your planner, each with a date.", "You: topics"], ["research", "Research agent", "Reads your blog and keeps only what it can quote.", "Research"], ["write", "Writing agent", "Drafts the post from those facts.", "Writing"], ["edit", "Editor agent", "Scores the draft and rewrites weak lines.", "Editing"], ["picture", "Picture agent", "Designs an image to match.", "Picture"], ["approve", "You approve", "Nothing goes out until you say yes.", "You: approval"], ["publish", "Publishing agent", "Posts to LinkedIn at the time you planned.", "Publishing"]];
+const WORDS = [[0, "How AI agents run your LinkedIn posts", ""], ...STEPS.map(([k, h, p]) => [B[k], h, p]), [B.end, "The agents do the work. You have the last word.", ""]];
+$("#words").innerHTML = WORDS.map(([, h, p]) => `<div><h2>${h}</h2>${p && `<p>${p}</p>`}</div>`).join("");
+$("#rail").insertAdjacentHTML("beforeend", STEPS.map((s, i) => `<li style="top:${i * 60}px"><i></i><span>${s[3]}</span></li>`).join(""));
+$("#bar").innerHTML = STEPS.map(() => "<b><i></i></b>").join("");
+const CHIPS = [[6.0, "Planned", "#e9effb", "#1f4fae"], [B.research + .3, "Researching", "#e9effb", "#1f4fae"], [B.write + .2, "Drafting", "#e9effb", "#1f4fae"], [B.edit + .2, "Checking", "#e9effb", "#1f4fae"], [B.picture + .2, "Designing", "#e9effb", "#1f4fae"], [B.approve + .1, "Waiting for you", "#fdf0d9", "#8a4b00"], [25.75, "Approved", "#e3f4ea", "#116a43"], [29.3, "Published", "#116a43", "#fff"]];
+$("#chips").innerHTML = CHIPS.map(([, s, b, c]) => `<div class="chip abs" style="background:${b};color:${c}">${s}</div>`).join("");
+// Labelled pointers show who is at work. Each has stops of [time, x, y] on the card.
+const TAGS = [
+  ["You", "#161b26", [[3.1, 700, 900], [4.2, 740, 205], [5.3, 740, 205]], B.plan + .1, 5.5],
+  ["Research agent", "#1f5fd6", [[6.6, 960, 760], [7.5, 90, 402], [8.3, 780, 402], [8.8, 90, 582], [9.5, 590, 582], [10.3, 600, 660]], 6.7, 10.5],
+  ["Writing agent", "#1f5fd6", null, 10.9, 14.7],
+  ["Editor agent", "#1f5fd6", [[15.0, 600, 660], [15.7, 620, 750], [16.5, 620, 750], [17.0, 50, 242], [17.5, 800, 242], [18.6, 560, 300], [19.2, 620, 750]], 15.1, 19.4],
+  ["Picture agent", "#1f5fd6", [[19.6, 940, 420], [20.3, 90, 440], [20.9, 560, 530], [21.5, 560, 620], [22.3, 820, 500], [22.8, 800, 640]], 19.7, 23.0],
+  ["You", "#161b26", [[23.5, 960, 560], [24.0, 770, 262], [24.7, 770, 262], [25.4, 780, 780], [26.4, 780, 780], [27.0, 840, 830]], 23.4, 27.0],
+  ["Publishing agent", "#1f5fd6", [[27.3, 960, 800], [28.0, 480, 756], [29.1, 480, 756], [29.5, 640, 750], [30.3, 640, 750]], 27.3, 30.5]];
+$("#tags").innerHTML = TAGS.map(([n, c]) => `<div class="tag"><svg viewBox="0 0 24 24"><path d="M3 2l17 8.2-7.4 2.3L9.3 20z" fill="${c}" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg><span style="background:${c}">${n}</span></div>`).join("");
+const L = ["Start your next meeting with the decision.", "Meetings are very important for every business in today's world.", "We write it at the top of the agenda and share the numbers a day before.", "What would you stop discussing tomorrow?"];
+L.forEach((s, i) => { $("#l" + i).innerHTML = [...s].map((c) => `<span>${c}</span>`).join(""); });
+const LT = [[10.9, 12.1], [12.2, 13.5], [17.6, 18.6], [13.6, 14.5]];
+let spots;
+const measure = () => { const s = $("#stage").getBoundingClientRect(); spots = L.map((_, i) => [...$("#l" + i).children].map((c) => { const r = c.getBoundingClientRect(); return [r.right - s.left, r.bottom - s.top - 8]; })); };
+const at = (p, t) => { if (t <= p[0][0]) return p[0].slice(1); for (let i = 1; i < p.length; i++) if (t < p[i][0]) { const k = io(t, p[i - 1][0], p[i][0]); return [mix(p[i - 1][1], p[i][1], k), mix(p[i - 1][2], p[i][2], k)]; } return p.at(-1).slice(1); };
+function writer(t) { for (const i of [0, 1, 3]) { const [a, b] = LT[i]; if (t < b + .1) return spots[i][Math.min(L[i].length - 1, Math.floor(lin(t, a, b) * L[i].length))]; } return spots[3].at(-1); }
+window.render = (t) => {
+  if (!spots) measure();
+  const last = out(t, END - .5, END);
+  WORDS.forEach(([a], i) => { const b = WORDS[i + 1]?.[0] ?? END - .5, o = i ? out(t, a, a + .55) : 1, x = lin(t, b - .22, b); show($("#words").children[i], Math.min(i ? lin(t, a, a + .25) : 1, 1 - x), `translateY(${(1 - o) * 46 - x * 22}px)`); });
+  // The list of steps
+  const now = STEPS.findLastIndex(([k]) => t >= B[k]), done = t >= B.end - .2;
+  const railIn = (i) => out(t, .5 + i * .09, 1.1 + i * .09) * (1 - last);
+  $$("#rail li").forEach((li, i) => { const on = i === now && !done, past = i < now || done, you = i === 0 || i === 5, p = on ? out(t, B[STEPS[i][0]], B[STEPS[i][0]] + .4) : 0; show(li, railIn(i), `translateX(${(1 - railIn(i)) * -24}px)`);
+    li.style.color = on ? "#161b26" : past ? "#3c4658" : "#737d8e"; const d = li.firstChild; d.style.background = past || on ? (you ? "#161b26" : "#1f5fd6") : "#f6f7f9"; d.style.border = past || on ? "none" : "4px solid #c5ccd7"; d.style.boxShadow = on ? `0 0 0 ${8 * p}px ${you ? "rgba(22,27,38,.14)" : "rgba(31,95,214,.18)"}` : "none"; });
+  show($("#wire"), railIn(0)); const reach = now < 0 ? 0 : done ? 6 : Math.max(0, now - 1 + io(t, B[STEPS[now][0]] - .01, B[STEPS[now][0]] + .5)); show($("#wired"), railIn(0)); $("#wired").style.height = reach * 60 + "px";
+  $$("#bar b i").forEach((el, i) => { const a = B[STEPS[i][0]], b = i < 6 ? B[STEPS[i + 1][0]] : B.end; el.style.width = lin(t, a, b) * (1 - last) * 100 + "%"; el.style.background = i === 0 || i === 5 ? "#161b26" : "#1f5fd6"; });
+  // The plan. The chosen row becomes the post.
+  const go = io(t, 5.4, 6.1), back = last; show($("#plan"), Math.max(1 - lin(t, 5.3, 5.6), back));
+  $$(".row").forEach((r, i) => { const p = out(t, 0 + i * .0, .01), pick = i === 0 ? out(t, 4.2, 4.5) : 0; let o = i ? 1 - lin(t, 5.2, 5.5) : 1 - lin(t, 5.75, 6.05), y = 132 + i * 156; if (!i) y = mix(y, 30, go); show(r, Math.max(o * p, back), `translateY(${back > 0 && o === 0 ? 132 + i * 156 : y}px) scale(${1 - .02 * pick * (1 - out(t, 4.5, 4.8))})`); r.style.borderColor = pick && !back ? "#1f5fd6" : "#e1e5eb"; r.style.background = pick && !back ? "#e9effb" : "#fff"; });
+  const post = 1 - last; show($("#head"), lin(t, 5.85, 6.2) * post);
+  $$(".chip").forEach((c, i) => { const a = CHIPS[i][0], b = CHIPS[i + 1]?.[0] ?? 99, pop = out(t, a, a + .35); show(c, t >= b ? 0 : lin(t, a, a + .12) * post, `scale(${.86 + .14 * pop})`); });
+  // Research
+  const ain = out(t, 6.4, 7.0), aout = io(t, 10.1, 10.6); show($("#art"), Math.min(lin(t, 6.4, 6.65), 1 - lin(t, 10.2, 10.5)), `translateY(${(1 - ain) * 90 - aout * 40}px)`);
+  $$(".q u").forEach((u, i) => { u.style.width = io(t, [7.5, 8.8][i], [8.3, 9.5][i]) * 102 + "%"; });
+  [["#n0", 8.35, 84, 402, 44], ["#n1", 9.55, 84, 582, 556]].forEach(([s, a, x, y, tx], i) => { const k = io(t, a, a + .6), gone = io(t, i ? 13.0 : 12.5, i ? 13.5 : 13.0); show($(s), Math.min(lin(t, a, a + .12), 1 - gone), `translate(${mix(x, tx, k)}px, ${mix(y, 740, k) + gone * 20}px)`); });
+  // Writing and editing
+  L.forEach((s, i) => { const [a, b] = LT[i], n = lin(t, a, b) * s.length; [...$("#l" + i).children].forEach((c, j) => { c.style.opacity = j < n ? 1 : 0; if (i === 1) c.style.color = j / s.length < lin(t, 17.0, 17.5) ? "#b3261e" : "", c.style.textDecoration = j / s.length < lin(t, 17.0, 17.5) ? "line-through" : ""; }); show($("#l" + i), (i === 1 ? 1 - lin(t, 17.5, 17.7) : 1) * post); });
+  const f = lin(t, 18.6, 18.8) * (1 - lin(t, 19.6, 20.2)); $("#l2").style.background = `linear-gradient(rgba(95,240,208,${.32 * f}),rgba(95,240,208,${.32 * f}))`; $("#l2").style.borderRadius = "10px";
+  const sc = Math.round(mix(mix(0, 58, io(t, 15.3, 16.1)), 86, io(t, 18.6, 19.2))), good = sc >= 70; show($("#score"), lin(t, 15.1, 15.3) * (1 - lin(t, 23.0, 23.2)));
+  $("#ring").style.stroke = good ? "#116a43" : "#c77700"; $("#ring").style.strokeDasharray = `${sc * 1.885} 999`; $("#num").textContent = t < 16.1 ? `Score ${sc} of 100` : good ? `Score ${sc} of 100, ready` : `Score ${sc} of 100, one weak line`;
+  // Picture
+  show($("#ph"), lin(t, 13.6, 14.1) * (1 - lin(t, 20.6, 20.8))); const w = io(t, 20.1, 20.9); show($("#pic"), t > 20.1 ? post : 0); $("#pic").style.clipPath = `inset(0 ${(1 - w) * 100}% 0 0 round 18px)`;
+  ["#h1", "#h2"].forEach((s, i) => { const k = out(t, 20.8 + i * .3, 21.4 + i * .3); show($(s), k, `translateY(${(1 - k) * 36}px)`); }); const sh = out(t, 21.3, 22.0); $("#sheet").style.transform = `translateY(${(1 - sh) * 300}px)`;
+  $$(".d").forEach((d, i) => { const k = io(t, [21.9, 22.05, 22.2, 22.35, 22.5][i], [22.2, 22.35, 22.5, 22.65, 22.8][i]); d.style.strokeDasharray = "140 200"; d.style.strokeDashoffset = 140 * (1 - k); d.style.opacity = k > .01 ? 1 : 0; });
+  // Approval
+  const btn = Math.min(out(t, 23.2, 23.6), 1 - lin(t, 26.9, 27.1)), yes = t >= 25.65, press = lin(t, 25.5, 25.6) * (1 - out(t, 25.65, 26.0)); show($("#ask"), btn * (1 - lin(t, 25.7, 26.0))); show($("#ok"), btn, `scale(${1 - press * .05})`);
+  const grow = io(t, 25.75, 26.2); $("#ok").style.left = mix(354, 0, grow) + "px"; $("#ok").style.width = mix(534, 888, grow) + "px"; $("#ok").style.background = yes ? "#116a43" : "#1f5fd6"; $("#ok").textContent = yes ? "Approved by you" : "Approve";
+  $("#card").style.borderColor = yes && t < B.end - 1 ? "#116a43" : "#e1e5eb";
+  // Publishing
+  const k = io(t, 27.6, 29.1), m = Math.round(mix(9 * 60, 570, k)); show($("#when"), lin(t, 27.15, 27.4) * post); $("#mh").setAttribute("transform", `rotate(${(m % 60) * 6} 36 36)`); $("#hh").setAttribute("transform", `rotate(${m / 2} 36 36)`);
+  $("#whent").textContent = t < 29.25 ? `Tuesday, 9:${String(m % 60).padStart(2, "0")} am` : "Live on LinkedIn since 9:30 am";
+  const up = Math.sin(Math.PI * lin(t, 29.2, 29.9)) * 14; $("#card").style.transform = `translateY(${-up}px)`; $("#card").style.boxShadow = up ? `0 ${up * 2}px ${up * 4}px rgba(22,27,38,.1)` : "none";
+  TAGS.forEach(([, , p, a, b], i) => { const [x, y] = p ? at(p, t) : writer(t), label = $$(".tag span")[i]; label.style.marginLeft = Math.min(-6, 914 - x - label.offsetWidth) + "px"; const o = Math.min(lin(t, a, a + .25), 1 - lin(t, b - .25, b)); show($$(".tag")[i], o, `translate(${x}px, ${y}px) scale(${i === 5 ? 1 - press * .12 : 1})`); });
+};
+</script></body></html>

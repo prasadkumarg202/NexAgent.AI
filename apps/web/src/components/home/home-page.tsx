@@ -2,6 +2,7 @@ import Link from "next/link";
 import { config } from "@agentops/server";
 import { button } from "../ui";
 import { BrandPreview } from "./brand-preview";
+import { PostsVideo } from "./posts-video";
 // Lists only what works today. Add voice and WhatsApp once they are switched on and tested for real.
 const DOES: [string, string][] = [
   ["Answers website visitors", "The agent replies from the business's own documents and web pages."],
@@ -31,6 +32,11 @@ export function HomePage() {
           <p className="mt-5 max-w-[46ch] text-lg text-soft">{name} helps agencies offer AI chat agents to their clients, with their own name, logo and colours.</p>
           <div className="mt-8 flex flex-wrap gap-3"><Link href="/signup" className={button({ className: big })}>Sign up</Link><a href="#how" className={button({ variant: "outline", className: big })}>How it works</a></div></div>
         <BrandPreview />
+      </section>
+      <section className={`${wrap} pb-14 lg:pb-20`}>
+        <div className="mb-8 grid gap-x-14 gap-y-3 lg:grid-cols-2"><h2 className="text-3xl font-semibold">How AI agents run your LinkedIn posts</h2>
+          <div className="max-w-[60ch]"><p className="text-lg text-soft">The agents research, write, check and design each post. It goes out at the time you planned, and only after you approve it.</p><p className="mt-2 text-soft">LinkedIn posting is open by invitation for now. The post in this video is an example.</p></div></div>
+        <PostsVideo />
       </section>
       <section className="border-y border-line bg-card"><div className={`${wrap} grid gap-x-14 gap-y-8 py-14 lg:grid-cols-[1fr_2fr] lg:py-20`}>
         <h2 className="text-3xl font-semibold">What it does</h2>

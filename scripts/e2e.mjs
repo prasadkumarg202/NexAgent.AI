@@ -10,7 +10,7 @@ import { chromium } from "playwright";
 const pg = createRequire(new URL("../packages/server/package.json", import.meta.url))("pg");
 
 const PORT = process.env.E2E_PORT ?? "3939", BASE = `http://localhost:${PORT}`, PW = "correct-horse-battery", out = "apps/web/.next/standalone/apps/web", shots = process.env.SHOTS;
-cpSync("apps/web/.next/static", `${out}/.next/static`, { recursive: true });
+cpSync("apps/web/.next/static", `${out}/.next/static`, { recursive: true }); cpSync("apps/web/public", `${out}/public`, { recursive: true });
 if (shots) mkdirSync(shots, { recursive: true });
 // Stands in for Razorpay, so the real worker and the real web app can take a payment.
 let link;
@@ -49,6 +49,8 @@ try {
   const admin = await open();
   await admin.goto(BASE); await heading(admin, "AI agents you can sell under your own brand"); assert.match(await admin.title(), /^NexAgent AI: /);
   await admin.getByLabel("Try your agency's name").fill("Coastal"); await admin.locator("figure").getByText("Coastal", { exact: true }).waitFor(); await shot(admin, "home");
+  const clip = admin.locator("video:visible"), moving = (want) => clip.evaluate(async (v, w) => { for (let i = 0; i < 50 && !(w ? v.currentTime > 0.2 && !v.paused : v.paused); i++) await new Promise((r) => setTimeout(r, 100)); return !v.paused; }, want);
+  assert.equal(await moving(false), false, "the video plays before it is on screen"); await clip.scrollIntoViewIfNeeded(); assert.equal(await moving(true), true, "the video does not play"); await shot(admin, "home-video"); await go(admin, "Pause video"); assert.equal(await moving(false), false, "the video cannot be paused"); await go(admin, "Play video"); assert.equal(await moving(true), true, "the video does not start again"); await admin.evaluate(() => scrollTo(0, 0)); assert.equal(await moving(false), false, "the video plays on after it is scrolled away");
   await admin.setViewportSize({ width: 390, height: 800 }); await shot(admin, "m-home"); await admin.setViewportSize({ width: 1280, height: 850 });
   await admin.getByRole("navigation").getByRole("link", { name: "Sign in" }).click(); await heading(admin, "Sign in"); await admin.getByRole("link", { name: "Sign up" }).waitFor(); await shot(admin, "login");
   await admin.getByLabel("Email").fill("root@example.com"); await admin.getByLabel("Password").fill("wrong"); await go(admin, "Sign in");

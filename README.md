@@ -36,4 +36,5 @@ pnpm openapi     # after changing a route
 | `services/ai` | Python service that reads documents and web pages, and makes embeddings |
 | `packages/server` | All API routes, services and validation |
 | `db/migrations` | SQL, applied in order. Never edit one that has been applied |
+| `scripts/home-video` | The home page animation: edit `index.html`, then run `render.mjs` |
 | `infra` | Dockerfile, proxy settings, backup script |
